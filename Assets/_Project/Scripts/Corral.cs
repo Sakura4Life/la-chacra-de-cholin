@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Serialization;
 
 // Un animal de un corral para la partida guardada.
 [System.Serializable]
@@ -11,7 +12,7 @@ public class DatosAnimal
     public bool comiendo;
     public float comido;
     public int raciones;
-    public bool gallo;        // gallinero: es un gallo (o lo será, si es cría)
+    public bool gallo;        // gallinero: es un gallo; corral de vacas: es un toro (o lo será, si es cría)
     public bool nacido;       // nació en la granja (ocupa un cupo de crías)
     public bool tienePuesto;  // false en partidas antiguas: se le da el primer puesto libre
     public int puesto;
@@ -67,16 +68,18 @@ public class Corral : MonoBehaviour
     [SerializeField] int idCorral;
     [Tooltip("Modelo del animal (gallina.glb, cuy.glb...).")]
     [SerializeField] GameObject modeloAnimal;
-    [Tooltip("Solo gallinero: modelo del gallo (gallo.glb).")]
-    [SerializeField] GameObject modeloGallo;
+    [Tooltip("Macho del corral: el gallo (gallo.glb) en el gallinero o el toro (toro.glb) en el corral de vacas.")]
+    [FormerlySerializedAs("modeloGallo")]
+    [SerializeField] GameObject modeloMacho;
     [Tooltip("Solo gallinero: segundo diseño de gallina (gallina2.glb). Sale al azar al comprar.")]
     [SerializeField] GameObject modeloGallina2;
     [Tooltip("Modelo de la cría (pollito.glb en el gallinero). Vacío = el mismo modelo del animal, más pequeño.")]
     [SerializeField] GameObject modeloCria;
     [Tooltip("Tamaño del animal en unidades de granja.")]
     [SerializeField] float tamanoAnimal = 0.06f;
-    [Tooltip("El gallo es este número de veces más grande que la gallina.")]
-    [SerializeField] float escalaGallo = 1.25f;
+    [Tooltip("El macho (gallo o toro) es este número de veces más grande que la hembra.")]
+    [FormerlySerializedAs("escalaGallo")]
+    [SerializeField] float escalaMacho = 1.25f;
     [Tooltip("Dónde aparecen los animales al comprarlos o nacer (uno por cada cupo de compra más uno por cada cría). En el criadero, además, los puestos delimitan por dónde pasean los cuyes. Si faltan se reparten en una cuadrícula.")]
     [SerializeField] Transform[] puestos;
     [Tooltip("Dejar APAGADO. (Antes el gallinero ocupaba los puestos desde el último.)")]
@@ -98,9 +101,10 @@ public class Corral : MonoBehaviour
     [SerializeField] float segundosCelo = 30f;
     [Tooltip("Segundos que tarda una cría en crecer (valor de prueba).")]
     [SerializeField] float segundosCrecer = 40f;
-    [Tooltip("Solo gallinero: probabilidad de que el pollito sea gallo (hasta el máximo de 2 gallos).")]
+    [Tooltip("Gallinero y corral de vacas: probabilidad de que la cría sea macho (gallo o toro), hasta el máximo de cada uno.")]
     [Range(0f, 1f)]
-    [SerializeField] float probabilidadGallo = 0.3f;
+    [FormerlySerializedAs("probabilidadGallo")]
+    [SerializeField] float probabilidadMacho = 0.3f;
 
     [Header("Paseo")]
     [Tooltip("Velocidad al caminar, en tamaños de animal por segundo.")]
@@ -118,7 +122,7 @@ public class Corral : MonoBehaviour
     [Tooltip("Corrales cerrados (criadero): distancia, en tamaños de animal, entre el borde del edificio (techo incluido) y el borde del cuerpo de los animales.")]
     [SerializeField] float margenParedes = 0.45f;
 
-    [Header("Producción (huevos del gallinero o lana de las llamas)")]
+    [Header("Producción (huevos del gallinero, lana de las llamas o leche de las vacas)")]
     [SerializeField] GameObject modeloProduccion;
     [Tooltip("Punto del edificio sobre el que flota el icono de lo que hay para recoger.")]
     [SerializeField] Transform puntoProduccion;
@@ -140,6 +144,8 @@ public class Corral : MonoBehaviour
     [Header("Animales")]
     [Tooltip("Giro extra (grados) del modelo del animal, por si sale mirando hacia otro lado. Normalmente (0, 0, 0).")]
     [SerializeField] Vector3 rotacionExtra;
+    [Tooltip("Giro extra (grados) solo para el macho (gallo o toro), además del anterior, si su modelo sale girado distinto al de la hembra.")]
+    [SerializeField] Vector3 rotacionExtraMacho;
 
     readonly List<AnimalVisual> animales = new List<AnimalVisual>();
     int produccion;
@@ -160,7 +166,8 @@ public class Corral : MonoBehaviour
     public float SegundosCrecer { get { return Mathf.Max(1f, segundosCrecer); } }
     public float VelocidadPaseo { get { return tamanoAnimal * velocidadCaminata; } }
     public bool TieneModelo { get { return modeloAnimal != null; } }
-    public bool TieneModeloGallo { get { return modeloGallo != null; } }
+    public bool TieneModeloMacho { get { return modeloMacho != null; } }
+    public GameObject ModeloProduccion { get { return modeloProduccion; } }
 
     // Animales que se pueden comprar para este corral.
     public int Capacidad { get { return AnimalDatos.Capacidad(especie); } }
@@ -204,14 +211,14 @@ public class Corral : MonoBehaviour
         }
     }
 
-    // Gallos del gallinero, contando los pollitos que lo serán (y los que están en la caja de pedidos).
-    public int Gallos
+    // Machos del corral (gallos o toros), contando las crías que lo serán (y los que están en la caja de pedidos).
+    public int Machos
     {
         get
         {
             PedidosCaja.EnCaja(especie, out _, out _, out int enCaja);
             int n = enCaja;
-            foreach (var a in animales) if (a != null && a.Tipo == Animal.Gallo) n++;
+            foreach (var a in animales) if (a != null && AnimalDatos.EsMacho(a.Tipo)) n++;
             return n;
         }
     }
@@ -231,13 +238,13 @@ public class Corral : MonoBehaviour
         {
             int n = (gallinaPrincipal != null && gallinaPrincipal.EnGallinero && gallinaPrincipal.Comiendo) ? 1 : 0;
             foreach (var a in animales)
-                if (a != null && (a.Tipo == Animal.Gallina || a.Tipo == Animal.Llama) && !a.Cria && a.Comiendo) n++;
+                if (a != null && AnimalDatos.Produce(a.Tipo) && !a.Cria && a.Comiendo) n++;
             return n;
         }
     }
 
     // Tope único de huevos: los esperando más los que están por poner.
-    public bool HuevosLleno { get { return (especie == Animal.Gallina || especie == Animal.Llama) && ProduccionTotal + HuevosEnCamino >= maxHuevos; } }
+    public bool HuevosLleno { get { return AnimalDatos.Produce(especie) && ProduccionTotal + HuevosEnCamino >= maxHuevos; } }
 
     // Lo usa la gallina del tutorial para saber si puede comer.
     public static bool GallineroLleno
@@ -259,9 +266,13 @@ public class Corral : MonoBehaviour
     {
         // Corral grande: los 4 lugares los comparten los comprados y las crías.
         if (AnimalDatos.CorralGrande(especie))
-            return "corral " + (Capacidad + MaxCrias - PlazasLibres) + "/" + (Capacidad + MaxCrias);
+        {
+            string lugares = "corral " + (Capacidad + MaxCrias - PlazasLibres) + "/" + (Capacidad + MaxCrias);
+            if (AnimalDatos.EsMacho(a)) return AnimalDatos.Plural(a) + " " + Machos + "/" + AnimalDatos.MaxMachos(a) + "  ·  " + lugares;
+            return lugares;
+        }
         string corral = "corral " + Compras + "/" + Capacidad;
-        if (a == Animal.Gallo) return "gallos " + Gallos + "/" + AnimalDatos.MaxGallos + "  ·  " + corral;
+        if (AnimalDatos.EsMacho(a)) return AnimalDatos.Plural(a) + " " + Machos + "/" + AnimalDatos.MaxMachos(a) + "  ·  " + corral;
         return corral + (MaxCrias > 0 ? "  ·  plazas libres " + PlazasLibres : "");
     }
 
@@ -440,7 +451,7 @@ public class Corral : MonoBehaviour
         {
             if (a == null || animales.Count >= cupo) continue;
 
-            Animal tipo = (especie == Animal.Gallina && a.gallo) ? Animal.Gallo : especie;
+            Animal tipo = (AnimalDatos.TieneMacho(especie) && a.gallo) ? AnimalDatos.Macho(especie) : especie;
 
             // Una cría que creció mientras no estabas nace ya adulta.
             bool cria = a.cria;
@@ -1409,7 +1420,7 @@ public class Corral : MonoBehaviour
         foreach (var a in animales)
         {
             if (a == null || a == cria || a.Cria) continue;
-            if (especie == Animal.Gallina && a.Tipo != Animal.Gallina) continue;
+            if (AnimalDatos.TieneMacho(especie) && a.Tipo != especie) continue;   // las crías siguen a una hembra
             candidatos.Add(a.transform);
         }
         if (especie == Animal.Gallina && gallinaPrincipal != null && gallinaPrincipal.EnGallinero && gallinaPrincipal.EsAdulta)
@@ -1441,7 +1452,7 @@ public class Corral : MonoBehaviour
         bool modeloAparte = false;
         bool sinCorreccion = false;
         if (cria && modeloCria != null) { prefab = modeloCria; modeloAparte = true; sinCorreccion = true; }
-        else if (tipo == Animal.Gallo && modeloGallo != null) { prefab = modeloGallo; variante = 0; }
+        else if (AnimalDatos.EsMacho(tipo) && modeloMacho != null) { prefab = modeloMacho; variante = 0; }
         else if (tipo == Animal.Gallina && variante == 1 && modeloGallina2 != null)
         {
             prefab = modeloGallina2;
@@ -1463,11 +1474,13 @@ public class Corral : MonoBehaviour
 
         // La cría con modelo propio nace pequeña; la que comparte modelo con el adulto crece desde EscalaCria.
         float tam = modeloAparte ? tamanoAnimal * AnimalDatos.EscalaCria : tamanoAnimal;
-        if (tipo == Animal.Gallo && !cria) tam *= escalaGallo;
+        // El macho es más grande. Si su cría comparte modelo con él (ternero), ya nace con ese tamaño base.
+        if (AnimalDatos.EsMacho(tipo) && (!cria || !modeloAparte)) tam *= escalaMacho;
         float escalaIni = 1f, escalaFin = 1f;
         if (cria) { if (modeloAparte) escalaFin = 1.35f; else escalaIni = AnimalDatos.EscalaCria; }
 
-        var correccion = Quaternion.Euler(rotacionExtra) * AnimalDatos.Correccion(tipo, sinCorreccion);
+        var correccion = Quaternion.Euler(rotacionExtra) * (AnimalDatos.EsMacho(tipo) ? Quaternion.Euler(rotacionExtraMacho) : Quaternion.identity)
+                         * AnimalDatos.Correccion(tipo, sinCorreccion);
         string nombre = AnimalDatos.Titulo(tipo) + (cria ? "Cria" : "") + (++contadorNombres);
         var contenedor = ModeloUtil.CrearNormalizado(prefab, transform, tam, nombre, correccion);
         contenedor.position = posicionMundo ?? PosicionPuesto(puesto);
@@ -1550,7 +1563,7 @@ public class Corral : MonoBehaviour
             if (v == null || v.Cria) continue;
             string nombre;
             if (v.Tipo == Animal.Gallina) nombre = "Gallina " + (++nGallina);
-            else if (v.Tipo == Animal.Gallo) nombre = "Gallo " + (++nGallo);
+            else if (AnimalDatos.EsMacho(v.Tipo)) nombre = AnimalDatos.Titulo(v.Tipo) + " " + (++nGallo);
             else nombre = AnimalDatos.Titulo(v.Tipo) + " " + (++nOtro);
             if (v.Tipo == tipo && v.EnJuego) salida.Add(NuevoEnVenta(v, nombre, orden++));
         }
@@ -1648,7 +1661,7 @@ public class Corral : MonoBehaviour
                              out GameObject prefab, out Quaternion correccion, out float tamanoMundo)
     {
         bool sinCorreccion = false;
-        if (tipo == Animal.Gallo && modeloGallo != null) prefab = modeloGallo;
+        if (AnimalDatos.EsMacho(tipo) && modeloMacho != null) prefab = modeloMacho;
         else if (tipo == Animal.Gallina && variante == 1 && modeloGallina2 != null)
         {
             prefab = modeloGallina2;
@@ -1657,12 +1670,13 @@ public class Corral : MonoBehaviour
         else prefab = modeloAnimal;
 
         float tam = tamanoAnimal;
-        if (tipo == Animal.Gallo) tam *= escalaGallo;
+        if (AnimalDatos.EsMacho(tipo)) tam *= escalaMacho;
         // La caja se dibuja como antes: las aves no se agrandan dentro de ella (solo cuy y cerdo).
         if (AnimalDatos.Engorda(tipo) && tipo != Animal.Gallina && tipo != Animal.Gallo)
             tam *= AnimalDatos.FactorEngorde(raciones);
         tamanoMundo = tam * transform.lossyScale.x;
-        correccion = Quaternion.Euler(rotacionExtra) * AnimalDatos.Correccion(tipo, sinCorreccion);
+        correccion = Quaternion.Euler(rotacionExtra) * (AnimalDatos.EsMacho(tipo) ? Quaternion.Euler(rotacionExtraMacho) : Quaternion.identity)
+                     * AnimalDatos.Correccion(tipo, sinCorreccion);
         return prefab != null;
     }
 
@@ -1690,17 +1704,19 @@ public class Corral : MonoBehaviour
             if (a == Animal.Cuy) motivo = "Necesitas comprar el criadero de cuy.";
             else if (a == Animal.Cerdo) motivo = "Necesitas comprar el corral de cerdos (pestaña Edificios).";
             else if (a == Animal.Llama) motivo = "Necesitas comprar el corral de llamas (pestaña Edificios).";
+            else if (a == Animal.Vaca || a == Animal.Toro) motivo = "Necesitas comprar el corral de vacas (pestaña Edificios).";
             else motivo = "Aún no tienes dónde criar " + AnimalDatos.Plural(a) + ".";
             return false;
         }
-        if (!corral.TieneModelo || (a == Animal.Gallo && !corral.TieneModeloGallo))
+        if (!corral.TieneModelo || (AnimalDatos.EsMacho(a) && !corral.TieneModeloMacho))
         {
             motivo = "Al corral le falta el modelo del animal.";
             return false;
         }
-        if (a == Animal.Gallo && corral.Gallos >= AnimalDatos.MaxGallos)
+        if (AnimalDatos.EsMacho(a) && corral.Machos >= AnimalDatos.MaxMachos(a))
         {
-            motivo = "Ya tienes el máximo de " + AnimalDatos.MaxGallos + " gallos.";
+            int max = AnimalDatos.MaxMachos(a);
+            motivo = "Ya tienes el máximo de " + max + " " + (max == 1 ? AnimalDatos.Nombre(a) : AnimalDatos.Plural(a)) + ".";
             return false;
         }
         if (AnimalDatos.CorralGrande(a) && corral.PlazasLibres <= 0)
@@ -1784,10 +1800,26 @@ public class Corral : MonoBehaviour
         return true;
     }
 
+    // Corral de vacas: recoge de una vez toda la leche que esperaba.
+    bool RecogerLeche()
+    {
+        int n = produccion;
+        if (n <= 0) return false;
+        produccion = 0;
+
+        ActualizarIcono();
+        var juego = EstadoJuego.Instance;
+        if (juego != null) juego.SumarLeche(n);
+        Avisar(n == 1 ? "¡Recogiste una leche!" : "¡Recogiste " + n + " leches!");
+        Guardado.GuardarAhora();
+        return true;
+    }
+
     // Recoge de una vez los huevos de todas las gallinas del gallinero.
     bool RecogerTodo()
     {
         if (especie == Animal.Llama) return RecogerLana();
+        if (especie == Animal.Vaca) return RecogerLeche();
         int n = produccion;
         produccion = 0;
         if (gallinaPrincipal != null) n += gallinaPrincipal.TomarHuevos();
@@ -1836,7 +1868,7 @@ public class Corral : MonoBehaviour
                 nombre = totalCrias > 1 ? baseNombre + " " + nCria : baseNombre;
             }
             else if (v.Tipo == Animal.Gallina) nombre = "Gallina " + (++nGallina);
-            else if (v.Tipo == Animal.Gallo) nombre = "Gallo " + (++nGallo);
+            else if (AnimalDatos.EsMacho(v.Tipo)) nombre = AnimalDatos.Titulo(v.Tipo) + " " + (++nGallo);
             else nombre = AnimalDatos.Titulo(v.Tipo) + " " + (++nOtro);
 
             string estado;
@@ -1848,8 +1880,9 @@ public class Corral : MonoBehaviour
             }
             else if (v.Comiendo) estado = v.EnCelo ? "comiendo... · en celo" : "comiendo...";
             else if (v.Ocupado) estado = "con su pareja";
-            else if ((v.Tipo == Animal.Gallina || v.Tipo == Animal.Llama) && lleno)
-                estado = v.Tipo == Animal.Llama ? "hay mucha lana esperando" : "hay muchos huevos esperando";
+            else if (AnimalDatos.Produce(v.Tipo) && lleno)
+                estado = v.Tipo == Animal.Llama ? "hay mucha lana esperando"
+                       : (v.Tipo == Animal.Vaca ? "hay mucha leche esperando" : "hay muchos huevos esperando");
             else
             {
                 puede = true;
@@ -1866,10 +1899,10 @@ public class Corral : MonoBehaviour
         return lista;
     }
 
-    // ¿Este animal es de los que entran en celo al comer? (gallinero: solo el gallo)
+    // ¿Este animal es de los que entran en celo al comer? (gallinero y corral de vacas: solo el macho)
     bool PuedeCriarEspecie(AnimalVisual v)
     {
-        return especie != Animal.Gallina || v.Tipo == Animal.Gallo;
+        return !AnimalDatos.TieneMacho(especie) || AnimalDatos.EsMacho(v.Tipo);
     }
 
     // Desde la ventana: alimenta al animal 'indice' (-1 = gallina principal) con 'alimento'.
@@ -1892,11 +1925,11 @@ public class Corral : MonoBehaviour
         if (v.Cria) { mensaje = "Es una cría: crece sola."; return false; }
         if (v.Comiendo) { mensaje = "Ya está comiendo."; return false; }
         if (v.Ocupado) { mensaje = "Está ocupado ahora mismo."; return false; }
-        if ((v.Tipo == Animal.Gallina || v.Tipo == Animal.Llama) && HuevosLleno)
+        if (AnimalDatos.Produce(v.Tipo) && HuevosLleno)
         {
-            mensaje = v.Tipo == Animal.Llama
-                ? "Hay mucha lana esperando. Recógela primero."
-                : "Hay muchos huevos esperando. Recógelos primero.";
+            mensaje = v.Tipo == Animal.Llama ? "Hay mucha lana esperando. Recógela primero."
+                    : (v.Tipo == Animal.Vaca ? "Hay mucha leche esperando. Recógela primero."
+                    : "Hay muchos huevos esperando. Recógelos primero.");
             return false;
         }
 
@@ -1957,9 +1990,17 @@ public class Corral : MonoBehaviour
             ActualizarIcono();
             Avisar("¡La llama dio lana! Toca el corral para recogerla.");
         }
-        else if (v.Tipo == Animal.Gallo)
+        else if (v.Tipo == Animal.Vaca)
         {
-            Avisar(v.EnCelo ? "El gallo terminó de comer y va a buscar gallina." : "El gallo terminó de comer.");
+            produccion++;   // su lugar ya estaba reservado
+            ActualizarIcono();
+            Avisar("¡La vaca dio leche! Toca el corral para recogerla.");
+        }
+        else if (AnimalDatos.EsMacho(v.Tipo))
+        {
+            string macho = AnimalDatos.Nombre(v.Tipo);
+            Avisar(v.EnCelo ? "El " + macho + " terminó de comer y va a buscar " + AnimalDatos.Nombre(especie) + "."
+                            : "El " + macho + " terminó de comer.");
         }
         else
         {
@@ -1983,7 +2024,7 @@ public class Corral : MonoBehaviour
         v.ProximoCorazon = Time.time + 2.5f;
         Corazones(v.transform, 3);
 
-        if (especie == Animal.Gallina) return " Cuando termine, buscará a la gallina más cercana.";
+        if (AnimalDatos.TieneMacho(especie)) return " Cuando termine, buscará a la " + AnimalDatos.Nombre(especie) + " más cercana.";
         foreach (var o in animales)
             if (o != null && o != v && o.EnCelo) return " ¡Los dos están en celo!";
         return " ¡En celo! Alimenta a otro " + AnimalDatos.Nombre(especie) + " para que críen.";
@@ -2019,18 +2060,19 @@ public class Corral : MonoBehaviour
             return;
         }
 
-        if (especie == Animal.Gallina) EmparejarGallinero();
+        if (AnimalDatos.TieneMacho(especie)) EmparejarConMacho();
         else EmparejarGeneral();
     }
 
-    // Gallinero: el gallo en celo (que ya terminó de comer) va a por la gallina libre más cercana,
-    // sea una comprada, nacida o la del tutorial.
-    void EmparejarGallinero()
+    // Gallinero y corral de vacas: el macho en celo (que ya terminó de comer) va a por la hembra libre más cercana,
+    // sea una comprada, nacida o (en el gallinero) la del tutorial.
+    void EmparejarConMacho()
     {
         double ahora = RelojReal.Ahora;
+        Animal tipoMacho = AnimalDatos.Macho(especie);
         foreach (var gallo in animales)
         {
-            if (gallo == null || gallo.Tipo != Animal.Gallo || gallo.Cria || !gallo.EnCelo || gallo.Comiendo || gallo.Ocupado)
+            if (gallo == null || gallo.Tipo != tipoMacho || gallo.Cria || !gallo.EnCelo || gallo.Comiendo || gallo.Ocupado)
                 continue;
 
             IReproductor mejor = null;
@@ -2039,7 +2081,7 @@ public class Corral : MonoBehaviour
 
             foreach (var h in animales)
             {
-                if (h == null || h.Tipo != Animal.Gallina || h.Cria || h.Comiendo || h.Ocupado || h.EnRampa) continue;
+                if (h == null || h.Tipo != especie || h.Cria || h.Comiendo || h.Ocupado || h.EnRampa) continue;
                 if (ahora < h.LibreDesde) continue;
                 float d = (h.transform.position - pg).sqrMagnitude;
                 if (d < mejorD) { mejorD = d; mejor = h; }
@@ -2173,12 +2215,14 @@ public class Corral : MonoBehaviour
         else libreGallinaPrincipal = hasta;
     }
 
-    // Gallinero: a veces el pollito será gallo (sin pasar de 2 gallos en total).
+    // Gallinero: a veces el pollito será gallo (sin pasar de 2). Corral de vacas: a veces la cría será toro (sin pasar de 1).
     Animal ElegirTipoCria()
     {
-        if (especie == Animal.Gallina && modeloGallo != null && Gallos < AnimalDatos.MaxGallos
-            && Random.value < probabilidadGallo)
-            return Animal.Gallo;
+        if (AnimalDatos.TieneMacho(especie) && modeloMacho != null)
+        {
+            Animal macho = AnimalDatos.Macho(especie);
+            if (Machos < AnimalDatos.MaxMachos(macho) && Random.value < probabilidadMacho) return macho;
+        }
         return especie;
     }
 
@@ -2206,7 +2250,7 @@ public class Corral : MonoBehaviour
         }
         else
         {
-            Avisar("La cría de " + AnimalDatos.Nombre(v.Tipo) + " ya creció.");
+            Avisar(v.Tipo == Animal.Toro ? "La cría ya creció: es un toro." : "La cría de " + AnimalDatos.Nombre(v.Tipo) + " ya creció.");
         }
         Guardado.GuardarAhora();
     }
@@ -2248,10 +2292,11 @@ public class Corral : MonoBehaviour
         bool esGallinero = name.ToLower().Contains("gallinero");
         bool esCerdo = name.ToLower().Contains("cerdo");
         bool esLlama = name.ToLower().Contains("llama");
-        especie = esGallinero ? Animal.Gallina : (esCerdo ? Animal.Cerdo : (esLlama ? Animal.Llama : Animal.Cuy));
-        idCorral = esGallinero ? 0 : (esCerdo ? 2 : (esLlama ? 3 : 1));
+        bool esVaca = name.ToLower().Contains("vaca");
+        especie = esGallinero ? Animal.Gallina : (esCerdo ? Animal.Cerdo : (esLlama ? Animal.Llama : (esVaca ? Animal.Vaca : Animal.Cuy)));
+        idCorral = esGallinero ? 0 : (esCerdo ? 2 : (esLlama ? 3 : (esVaca ? 4 : 1)));
         puestosDesdeElFinal = false;
-        ajustarModelo = !esGallinero && !esCerdo && !esLlama;
+        ajustarModelo = !esGallinero && !esCerdo && !esLlama && !esVaca;
         if (esCerdo) { tamanoAnimal = 0.09f; margenParedes = 0.25f; }
         if (esLlama)
         {
@@ -2259,6 +2304,14 @@ public class Corral : MonoBehaviour
             margenParedes = 0.25f;
             tamanoProduccion = 0.03f;
             desplazamientoIcono = new Vector3(0f, 0.2f, 0f);   // por encima del cuello de las llamas
+        }
+        if (esVaca)
+        {
+            tamanoAnimal = 0.13f;
+            margenParedes = 0.25f;
+            tamanoProduccion = 0.03f;
+            desplazamientoIcono = new Vector3(0f, 0.2f, 0f);   // por encima del lomo de las vacas
+            escalaMacho = 1.1f;                                // el toro, algo más grande que la vaca
         }
 
         var propios = new List<Transform>();
@@ -2285,11 +2338,14 @@ public class Corral : MonoBehaviour
         bool gallinero = especie == Animal.Gallina;
         bool cerdo = especie == Animal.Cerdo;
         bool llama = especie == Animal.Llama;
+        bool vaca = especie == Animal.Vaca;
         string animal = gallinero ? raiz + "Avicola/gallina.glb"
-            : (cerdo ? raiz + "cerdo.fbx" : (llama ? raiz + "llama.fbx" : raiz + "Roedor/cuy.glb"));
+            : (cerdo ? raiz + "cerdo.fbx" : (llama ? raiz + "llama.fbx" : (vaca ? raiz + "Vacuno/vaca.fbx" : raiz + "Roedor/cuy.glb")));
         modeloAnimal = UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(animal);
-        modeloProduccion = (cerdo || llama) ? null : UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(raiz + "Avicola/huevo.glb");
-        modeloGallo = gallinero ? UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(raiz + "Avicola/gallo.glb") : null;
+        modeloProduccion = (cerdo || llama) ? null
+            : UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(vaca ? raiz + "Vacuno/leche.glb" : raiz + "Avicola/huevo.glb");
+        modeloMacho = gallinero ? UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(raiz + "Avicola/gallo.glb")
+            : (vaca ? UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(raiz + "Vacuno/toro.glb") : null);
         modeloGallina2 = gallinero ? UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(raiz + "Avicola/gallina2.glb") : null;
         modeloCria = gallinero ? UnityEditor.AssetDatabase.LoadAssetAtPath<GameObject>(raiz + "Avicola/pollito.glb") : null;
         UnityEditor.EditorUtility.SetDirty(this);

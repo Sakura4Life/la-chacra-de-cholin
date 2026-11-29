@@ -317,6 +317,7 @@ public class PedidosCaja : MonoBehaviour
                 if (j.Desbloqueado(c)) posibles.Add(CultivoDatos.ProductoDe(c));
             if (j.PolloAdulto || j.TienePollo) posibles.Add(Producto.Huevo);
             if (Corral.De(Animal.Llama) != null) posibles.Add(Producto.Lana);   // con el corral de llamas también piden lana
+            if (Corral.De(Animal.Vaca) != null) posibles.Add(Producto.Leche);   // y con el de vacas, leche
             foreach (var a in AnimalDatos.Disponibles)
             {
                 var corral = Corral.De(a);
@@ -341,7 +342,7 @@ public class PedidosCaja : MonoBehaviour
         for (int i = 0; i < posibles.Count && lineas.Count < normales; i++)
         {
             Producto p = posibles[i];
-            int tope = (p == Producto.Huevo || p == Producto.Lana) ? maxHuevos : maxPorCultivo;
+            int tope = (p == Producto.Huevo || p == Producto.Lana || p == Producto.Leche) ? maxHuevos : maxPorCultivo;
             lineas.Add(new LineaPedido { producto = (int)p, requerido = UnityEngine.Random.Range(1, Mathf.Max(1, tope) + 1) });
         }
 
@@ -473,6 +474,7 @@ public class PedidosCaja : MonoBehaviour
     {
         if (CultivoDatos.EsCultivo(p, out Cultivo c)) return j.GastarCosecha(c);
         if (p == Producto.Lana) return j.GastarLana();
+        if (p == Producto.Leche) return j.GastarLeche();
         return p == Producto.Huevo && j.GastarHuevo();
     }
 
@@ -481,6 +483,7 @@ public class PedidosCaja : MonoBehaviour
         if (CultivoDatos.EsCultivo(p, out Cultivo c)) j.DevolverCosecha(c, n);
         else if (p == Producto.Huevo) j.DevolverHuevo(n);
         else if (p == Producto.Lana) j.DevolverLana(n);
+        else if (p == Producto.Leche) j.DevolverLeche(n);
     }
 
     // ---------- Modelos dentro de la caja ----------
@@ -495,6 +498,12 @@ public class PedidosCaja : MonoBehaviour
             case Producto.Arroz: return modeloArroz;
             case Producto.Huevo: return modeloHuevo;
             case Producto.Lana: return ModeloLana.Plantilla();     // hecha con esferas de Unity (no hay modelo 3D)
+            case Producto.Leche:
+                {
+                    // El mismo modelo del icono que gira sobre el corral de vacas (leche.glb).
+                    var corralVacas = Corral.De(Animal.Vaca);
+                    return corralVacas != null ? corralVacas.ModeloProduccion : null;
+                }
             default: return null;
         }
     }
@@ -576,7 +585,7 @@ public class PedidosCaja : MonoBehaviour
         {
             GameObject modelo = ModeloDe(p);
             if (modelo == null) return false;
-            float tamano = ((p == Producto.Huevo || p == Producto.Lana) ? tamanoHuevo : tamanoModelo) * factorTamano;
+            float tamano = ((p == Producto.Huevo || p == Producto.Lana || p == Producto.Leche) ? tamanoHuevo : tamanoModelo) * factorTamano;
             t = ModeloUtil.CrearNormalizado(modelo, transform, tamano, "Pedido_" + modelo.name);
         }
 

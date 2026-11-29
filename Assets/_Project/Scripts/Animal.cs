@@ -1,11 +1,11 @@
 using UnityEngine;
 
 // Los valores no se pueden reordenar: se guardan como números (los nuevos van al final).
-// Gallo no tiene corral propio: vive en el gallinero (ver EspecieCorral).
-public enum Animal { Gallina, Cuy, Cerdo, Llama, Vaca, Gallo }
+// Gallo no tiene corral propio: vive en el gallinero. Toro vive en el corral de vacas (ver EspecieCorral).
+public enum Animal { Gallina, Cuy, Cerdo, Llama, Vaca, Gallo, Toro }
 public enum Alimento { Heno, Maiz, Tomate, Papa, Arroz }
 // Los valores se guardan como bits: los nuevos van siempre al final.
-public enum Edificio { CriaderoCuy, Ampliacion, CorralCerdo, CorralLlama }
+public enum Edificio { CriaderoCuy, Ampliacion, CorralCerdo, CorralLlama, CorralVaca }
 
 // Datos de cada especie. Los precios y tiempos son de prueba (se afinan en el balance final).
 public static class AnimalDatos
@@ -14,6 +14,8 @@ public static class AnimalDatos
 
     // Gallos que puede haber a la vez en el gallinero (comprados + nacidos).
     public const int MaxGallos = 2;
+    // Toros que puede haber a la vez en el corral de vacas (comprados + nacidos). Cuenta dentro de los 4 del corral.
+    public const int MaxToros = 1;
     // Tamaño de una cría recién nacida respecto al adulto (cuando comparte modelo con él).
     public const float EscalaCria = 0.55f;
     // Raciones tras las que un animal que engorda llega a su tamaño máximo (y a su valor máximo al venderlo).
@@ -27,7 +29,7 @@ public static class AnimalDatos
     public static readonly Animal[] Disponibles = { Animal.Gallina, Animal.Gallo, Animal.Cuy };
 
     // Animales que se compran y se venden en la tienda (los de Disponibles más los grandes que ya están listos).
-    public static readonly Animal[] EnTienda = { Animal.Gallina, Animal.Gallo, Animal.Cuy, Animal.Cerdo, Animal.Llama };
+    public static readonly Animal[] EnTienda = { Animal.Gallina, Animal.Gallo, Animal.Cuy, Animal.Cerdo, Animal.Llama, Animal.Vaca, Animal.Toro };
 
     // Corral grande (cerdo, llama, vaca): caben en total 4 animales, sumando los comprados y las crías.
     public const int MaxCorralGrande = 4;
@@ -38,12 +40,22 @@ public static class AnimalDatos
         return e == Animal.Cerdo || e == Animal.Llama || e == Animal.Vaca;
     }
 
+    // Macho de un corral con macho (gallo en el gallinero, toro en el corral de vacas). Solo el macho entra en celo al comer.
+    public static bool TieneMacho(Animal especieCorral) { return especieCorral == Animal.Gallina || especieCorral == Animal.Vaca; }
+    public static bool EsMacho(Animal a) { return a == Animal.Gallo || a == Animal.Toro; }
+    public static Animal Macho(Animal especieCorral) { return especieCorral == Animal.Vaca ? Animal.Toro : Animal.Gallo; }
+    public static int MaxMachos(Animal macho) { return macho == Animal.Toro ? MaxToros : MaxGallos; }
+
+    // ¿Da un producto al comer (huevo, lana o leche)? El macho no.
+    public static bool Produce(Animal a) { return a == Animal.Gallina || a == Animal.Llama || a == Animal.Vaca; }
+
     public static string Nombre(Animal a)
     {
         switch (a)
         {
             case Animal.Gallina: return "gallina";
             case Animal.Gallo: return "gallo";
+            case Animal.Toro: return "toro";
             case Animal.Cuy: return "cuy";
             case Animal.Cerdo: return "cerdo";
             case Animal.Llama: return "llama";
@@ -57,6 +69,7 @@ public static class AnimalDatos
         {
             case Animal.Gallina: return "gallinas";
             case Animal.Gallo: return "gallos";
+            case Animal.Toro: return "toros";
             case Animal.Cuy: return "cuyes";
             case Animal.Cerdo: return "cerdos";
             case Animal.Llama: return "llamas";
@@ -81,10 +94,12 @@ public static class AnimalDatos
         return a == Animal.Gallina || a == Animal.Llama || a == Animal.Vaca;
     }
 
-    // El gallo vive en el gallinero.
+    // El gallo vive en el gallinero y el toro en el corral de vacas.
     public static Animal EspecieCorral(Animal a)
     {
-        return a == Animal.Gallo ? Animal.Gallina : a;
+        if (a == Animal.Gallo) return Animal.Gallina;
+        if (a == Animal.Toro) return Animal.Vaca;
+        return a;
     }
 
     public static int PrecioCompra(Animal a)
@@ -96,6 +111,7 @@ public static class AnimalDatos
             case Animal.Cuy: return 25;
             case Animal.Cerdo: return 40;
             case Animal.Llama: return 50;
+            case Animal.Toro: return 120;
             default: return 80;
         }
     }
@@ -110,6 +126,7 @@ public static class AnimalDatos
             case Animal.Cuy: return 15;
             case Animal.Cerdo: return 28;
             case Animal.Llama: return 35;
+            case Animal.Toro: return 80;
             default: return 55;
         }
     }
@@ -155,6 +172,7 @@ public static class AnimalDatos
     // Giro que hay que darle al modelo 3D (.glb) para que quede de pie y mire hacia delante (+Z).
     // - El cuy se exportó con el eje Z hacia arriba (salía echado de lado).
     // - La gallina se exportó mirando hacia un lado (+X en Unity): se gira 90° para que camine de frente.
+    // - El toro (toro.glb) se exportó de lado, con el cuerpo a lo largo de X y la cabeza hacia +X: -90° como la gallina.
     // - El gallo y el pollito ya miran hacia +Z.
     // 'modeloAparte' = el modelo de la cría es otro archivo (pollito): no necesita corrección.
     public static Quaternion Correccion(Animal a, bool modeloAparte)
@@ -162,6 +180,7 @@ public static class AnimalDatos
         if (modeloAparte) return Quaternion.identity;
         if (a == Animal.Cuy) return Quaternion.Euler(0f, 90f, 0f) * Quaternion.Euler(-90f, 0f, 0f);
         if (a == Animal.Gallina) return Quaternion.Euler(0f, -90f, 0f);
+        if (a == Animal.Toro) return Quaternion.Euler(0f, -90f, 0f);    // el toro se exportó de lado, como la gallina
         return Quaternion.identity;
     }
 
@@ -170,6 +189,7 @@ public static class AnimalDatos
         if (al == Alimento.Heno) return true;       // el heno lo comen todos
         if (a == Animal.Cerdo) return true;         // el cerdo come de todo: choclo, papa, tomate y arroz también
         if (a == Animal.Llama) return al == Alimento.Maiz || al == Alimento.Papa;   // la llama: heno, choclo y papa
+        if (a == Animal.Vaca || a == Animal.Toro) return al == Alimento.Maiz;       // vaca y toro: heno y choclo
         // la gallina y el gallo también comen choclo
         return (a == Animal.Gallina || a == Animal.Gallo) && al == Alimento.Maiz;
     }
@@ -179,6 +199,7 @@ public static class AnimalDatos
         if (a == Animal.Gallina || a == Animal.Gallo) return new[] { Alimento.Heno, Alimento.Maiz };
         if (a == Animal.Cerdo) return new[] { Alimento.Heno, Alimento.Maiz, Alimento.Papa, Alimento.Tomate, Alimento.Arroz };
         if (a == Animal.Llama) return new[] { Alimento.Heno, Alimento.Maiz, Alimento.Papa };
+        if (a == Animal.Vaca || a == Animal.Toro) return new[] { Alimento.Heno, Alimento.Maiz };
         return new[] { Alimento.Heno };
     }
 }
@@ -226,6 +247,7 @@ public static class EdificioDatos
             case Edificio.Ampliacion: return "Ampliación de granja";
             case Edificio.CorralCerdo: return "Corral de cerdos";
             case Edificio.CorralLlama: return "Corral de llamas";
+            case Edificio.CorralVaca: return "Corral de vacas";
             default: return "Criadero de cuy";
         }
     }
@@ -237,6 +259,7 @@ public static class EdificioDatos
             case Edificio.Ampliacion: return 80;
             case Edificio.CorralCerdo: return 60;
             case Edificio.CorralLlama: return 60;
+            case Edificio.CorralVaca: return 60;
             default: return 40;
         }
     }
@@ -249,6 +272,7 @@ public static class EdificioDatos
             case Edificio.Ampliacion: return "Suma terreno junto al granero para los corrales nuevos.";
             case Edificio.CorralCerdo: return "Cuatro vallas sobre el terreno nuevo. Caben 4 cerdos (comprados y crías).";
             case Edificio.CorralLlama: return "Cuatro vallas sobre el terreno nuevo. Caben 4 llamas (compradas y crías) y dan lana.";
+            case Edificio.CorralVaca: return "Cuatro vallas sobre el terreno nuevo. Caben 4 animales entre vacas, toro (1 como máximo) y crías. Las vacas dan leche.";
             default: return "Se coloca donde estaba el heno.";
         }
     }
@@ -264,6 +288,8 @@ public static class EdificioDatos
                 return "¡Compraste el corral de cerdos! Ya puedes comprar cerdos en la pestaña Animales. -" + precio + " monedas.";
             case Edificio.CorralLlama:
                 return "¡Compraste el corral de llamas! Ya puedes comprar llamas en la pestaña Animales. -" + precio + " monedas.";
+            case Edificio.CorralVaca:
+                return "¡Compraste el corral de vacas! Ya puedes comprar vacas y un toro en la pestaña Animales. -" + precio + " monedas.";
             default:
                 return "¡Compraste el " + Nombre(e).ToLower() + "! -" + precio + " monedas.";
         }
@@ -273,9 +299,10 @@ public static class EdificioDatos
     {
         if (e == Edificio.CorralCerdo) return Animal.Cerdo;
         if (e == Edificio.CorralLlama) return Animal.Llama;
+        if (e == Edificio.CorralVaca) return Animal.Vaca;
         return Animal.Cuy;
     }
 
     // Los corrales grandes se construyen sobre el terreno de la ampliación: hay que comprarla antes.
-    public static bool RequiereAmpliacion(Edificio e) { return e == Edificio.CorralCerdo || e == Edificio.CorralLlama; }
+    public static bool RequiereAmpliacion(Edificio e) { return e == Edificio.CorralCerdo || e == Edificio.CorralLlama || e == Edificio.CorralVaca; }
 }
