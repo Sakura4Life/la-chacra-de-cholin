@@ -1549,7 +1549,7 @@ Light:
   m_InnerSpotAngle: 21.80208
   m_CookieSize2D: {x: 10, y: 10}
   m_Shadows:
-    m_Type: 2
+    m_Type: 0
     m_Resolution: -1
     m_CustomResolution: -1
     m_Strength: 1
@@ -1672,7 +1672,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::EstadoJuego
   aguaMaxima: 12
   precioHuevo: 8
-  precioPollo: 50
+  precioLana: 10
+  precioLeche: 12
   precioSemilla: 40
   segundosBonus: 120
   semillasDePrueba: 0
@@ -3752,6 +3753,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::Guardado
   segundosAutoguardado: 20
+  maxHorasFuera: 24
 --- !u!4 &842519258
 Transform:
   m_ObjectHideFlags: 0
@@ -4682,6 +4684,12 @@ MonoBehaviour:
     atenci\xF3n: debe estar cerca."
   textoGallinero: "Nota:\n\nEl pollito est\xE1 a salvo contigo. Ll\xE9valo al gallinero
     para que crezca."
+  racionesHenoIniciales: 10
+  textoHeno: "Cholin:\n\nLa chacra ya funciona. Ese mont\xF3n de heno estorba: ret\xEDralo
+    toc\xE1ndolo y gu\xE1rdalo, porque tus animales lo comen. As\xED queda sitio
+    para un edificio nuevo que podr\xE1s comprar en la tienda."
+  textoHenoRetirado: "Cholin:\n\n\xA1Listo! Te quedaste con {0} raciones de heno.
+    Ahora puedes comprar el criadero de cuy en la tienda, pesta\xF1a Edificios."
   textoLibre: "Nota:\n\nLa chacra est\xE1 viva otra vez. Cuida tus cultivos y a tu
     pollito."
 --- !u!4 &1085061710

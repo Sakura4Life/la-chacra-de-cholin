@@ -24,5 +24,8 @@ ScriptedImporter:
     skinUpdateWhenOffscreen: 1
     lightIntensityFactor: 1
     sceneObjectCreation: 2
-  assetDependencies: []
+  assetDependencies:
+  - type: 1
+    originalUri: Assets\_Project\Modelos\Cultivos\Arroz\Texturas\arrozComida_Sushi_Atlas_png.png
+    assetPath: Assets\_Project\Modelos\Cultivos\Arroz\Texturas\arrozComida_Sushi_Atlas_png.png
   reportItems: []
