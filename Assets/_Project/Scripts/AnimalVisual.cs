@@ -48,7 +48,7 @@ public class AnimalVisual : MonoBehaviour, IAnimalVendible
         var datos = new DatosAnimal
         {
             cria = false,
-            gallo = Tipo == Animal.Gallo,
+            gallo = AnimalDatos.EsMacho(Tipo),
             nacido = Nacido,
             raciones = Raciones,
             variante = Variante,

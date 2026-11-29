@@ -367,8 +367,10 @@ public class TiendaUI : MonoBehaviour
         foreach (var c in CultivoDatos.Todos)
             if (Conocido(j, c)) lista.Add(CultivoDatos.ProductoDe(c));
         lista.Add(Producto.Huevo);
-        // La lana solo se vende (no admite bonificador) y aparece cuando hay corral de llamas o lana guardada.
+        // La lana y la leche solo se venden (no admiten bonificador) y aparece cuando hay corral de llamas o lana guardada.
         if (paraVender && (j.Lana > 0 || Corral.De(Animal.Llama) != null)) lista.Add(Producto.Lana);
+        // Igual con la leche: aparece cuando hay corral de vacas o leche guardada.
+        if (paraVender && (j.Leche > 0 || Corral.De(Animal.Vaca) != null)) lista.Add(Producto.Leche);
         if (paraVender && j.SemillasLegendarias > 0) lista.Add(Producto.SemillaLegendaria);
         return lista;
     }
@@ -815,6 +817,7 @@ public class TiendaUI : MonoBehaviour
         {
             case Producto.Huevo: return "Huevos";
             case Producto.Lana: return "Lana";
+            case Producto.Leche: return "Leche";
             case Producto.SemillaLegendaria: return "Semilla legendaria";
             default: return "";
         }

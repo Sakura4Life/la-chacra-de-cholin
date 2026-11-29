@@ -53,6 +53,7 @@ public class HudJuego : MonoBehaviour
         }
         sb.Append("Huevos: ").Append(j.Huevos);
         if (j.Lana > 0) sb.Append("   Lana: ").Append(j.Lana);
+        if (j.Leche > 0) sb.Append("   Leche: ").Append(j.Leche);
 
         if (j.Heno > 0)
             sb.Append("   Heno: ").Append(j.Heno);
