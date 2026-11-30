@@ -100,8 +100,10 @@ public class TiendaUI : MonoBehaviour
     {
         OcultarAntiguos();
         ConstruirContenido();
+        EstiloUI.Restilizar(panel.transform);   // fondo, pestañas y Cerrar ya redondeados antes de abrirla
 
         panel.SetActive(false);
+        ModalVentana.Marcar(panel);
         botonTienda.gameObject.SetActive(false);
         botonTienda.onClick.AddListener(Abrir);
         botonCerrar.onClick.AddListener(Cerrar);
@@ -283,8 +285,10 @@ public class TiendaUI : MonoBehaviour
         var rt = Hijo(nombre, padre);
         var imagen = rt.gameObject.AddComponent<Image>();
         imagen.color = fondo;
+        EstiloUI.Redondear(imagen, 26f);         // la forma desde el principio (sin esperar al repaso de estilo)
         var boton = rt.gameObject.AddComponent<Button>();
         boton.targetGraphic = imagen;
+        EstiloUI.Pulsable(boton);
 
         var medida = rt.gameObject.AddComponent<LayoutElement>();
         if (ancho > 0f) medida.preferredWidth = ancho; else medida.flexibleWidth = 1f;
@@ -310,6 +314,7 @@ public class TiendaUI : MonoBehaviour
         var rt = Hijo((compra ? "Compra_" : "Venta_") + (compra ? c.ToString() : p.ToString()), contenido);
         var fondo = rt.gameObject.AddComponent<Image>();
         fondo.color = colorFila;
+        EstiloUI.Redondear(fondo, 32f);
         var vertical = rt.gameObject.AddComponent<VerticalLayoutGroup>();
         vertical.padding = new RectOffset(16, 16, 10, 10);
         vertical.spacing = 8f;
@@ -449,7 +454,9 @@ public class TiendaUI : MonoBehaviour
         var fila = new FilaGen { texto = texto, textoAccion = textoAccion, activa = activa };
 
         var rt = Hijo("Gen_" + nombre, contenido);
-        rt.gameObject.AddComponent<Image>().color = colorFila;
+        var fondoGen = rt.gameObject.AddComponent<Image>();
+        fondoGen.color = colorFila;
+        EstiloUI.Redondear(fondoGen, 32f);
 
         if (compacta)
         {
@@ -543,27 +550,7 @@ public class TiendaUI : MonoBehaviour
                 },
                 () => ComprarAnimal(animal));
         }
-
-        foreach (int n in new[] { 1, 5 })
-        {
-            int raciones = n;
-            CrearFilaGen("Heno_" + n,
-                () =>
-                {
-                    var j = EstadoJuego.Instance;
-                    var m = MisionController.Instance;
-                    string basico = "Heno: tienes " + (j != null ? j.Heno : 0) + " raciones  ·  " + AnimalDatos.PrecioHeno + " monedas c/u";
-                    return m != null && m.SolarLibre ? basico : basico + "\nTermina la misión del pollito primero.";
-                },
-                () => "Comprar x" + raciones + " (" + raciones * AnimalDatos.PrecioHeno + ")",
-                () =>
-                {
-                    var j = EstadoJuego.Instance;
-                    var m = MisionController.Instance;
-                    return j != null && m != null && m.SolarLibre && j.Monedas >= raciones * AnimalDatos.PrecioHeno;
-                },
-                () => ComprarHeno(raciones));
-        }
+        // (El heno ya no se vende aquí: se compra con el botón Heno de la pantalla principal.)
     }
 
     // ---------- Venta de animales: cada adulto en su propia fila ----------
@@ -682,18 +669,6 @@ public class TiendaUI : MonoBehaviour
         bool ok = Corral.Comprar(a, out string mensaje);
         AudioJuego.Ui(ok ? AudioJuego.Comprar : AudioJuego.Error);
         textoMensaje.text = mensaje;
-        Refrescar();
-    }
-
-    void ComprarHeno(int raciones)
-    {
-        var j = EstadoJuego.Instance;
-        if (j == null) return;
-        bool ok = j.ComprarHeno(raciones, out int costo);
-        AudioJuego.Ui(ok ? AudioJuego.Comprar : AudioJuego.Error);
-        textoMensaje.text = ok
-            ? "Compraste " + raciones + " raciones de heno: -" + costo + " monedas."
-            : "No te alcanzan las monedas.";
         Refrescar();
     }
 

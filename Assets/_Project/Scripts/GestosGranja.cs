@@ -13,7 +13,8 @@ public class GestosGranja : MonoBehaviour
 
     private void Update()
     {
-        if (controlador.EstadoActual != ControladorGranja.Estado.Colocada || controlador.Granja == null)
+        // Con una ventana abierta (tienda, pausa...) no se gira ni se escala la granja.
+        if (controlador.EstadoActual != ControladorGranja.Estado.Colocada || controlador.Granja == null || ModalVentana.HayAbierta)
         {
             gestoActivo = false;
             return;

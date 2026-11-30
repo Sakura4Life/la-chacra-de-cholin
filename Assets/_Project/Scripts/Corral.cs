@@ -122,6 +122,16 @@ public class Corral : MonoBehaviour
     [Tooltip("Corrales cerrados (criadero): distancia, en tamaños de animal, entre el borde del edificio (techo incluido) y el borde del cuerpo de los animales.")]
     [SerializeField] float margenParedes = 0.45f;
 
+    [Header("Zona de paseo de las aves (solo gallinero)")]
+    [Tooltip("Gallinas, gallos y pollitos caminan solo dentro de este rectángulo (la franja de pasto entre las parcelas y el gallinero). " +
+             "No suben al gallinero ni hacen la vuelta grande; la gallina del tutorial sí entra la primera vez para poner su huevo. " +
+             "Al seleccionar el gallinero se dibuja en amarillo. Apagado = el paseo de antes.")]
+    [SerializeField] bool usarZonaAves = true;
+    [Tooltip("Esquina mínima (x, z) de la zona, en coordenadas de la granja (el objeto padre del gallinero).")]
+    [SerializeField] Vector2 zonaAvesMin = new Vector2(-0.19f, -0.50f);
+    [Tooltip("Esquina máxima (x, z) de la zona, en coordenadas de la granja.")]
+    [SerializeField] Vector2 zonaAvesMax = new Vector2(0.015f, 0.13f);
+
     [Header("Producción (huevos del gallinero, lana de las llamas o leche de las vacas)")]
     [SerializeField] GameObject modeloProduccion;
     [Tooltip("Punto del edificio sobre el que flota el icono de lo que hay para recoger.")]
@@ -500,7 +510,7 @@ public class Corral : MonoBehaviour
         if (puestos != null && i >= 0 && i < puestos.Length)
         {
             int k = puestosDesdeElFinal ? puestos.Length - 1 - i : i;
-            if (puestos[k] != null) return puestos[k].position;
+            if (puestos[k] != null) return LimitarZonaAvesMundo(puestos[k].position);   // (sin zona no cambia)
         }
         const float s = 0.06f;
         int n = Mathf.Max(0, i);
@@ -654,9 +664,66 @@ public class Corral : MonoBehaviour
         huellaValida = !primero;
     }
 
+    // Gallinero: rectángulo (local del corral) de la zona de paseo por donde puede andar el centro de un ave de
+    // radio 'radio'. False si este corral no usa zona.
+    bool ZonaAves(float radio, out Vector2 min, out Vector2 max)
+    {
+        min = Vector2.zero;
+        max = Vector2.zero;
+        if (especie != Animal.Gallina || !usarZonaAves) return false;
+
+        Transform granja = transform.parent;
+        Vector3 a = new Vector3(zonaAvesMin.x, 0f, zonaAvesMin.y);
+        Vector3 b = new Vector3(zonaAvesMax.x, 0f, zonaAvesMax.y);
+        if (granja != null)
+        {
+            a = transform.InverseTransformPoint(granja.TransformPoint(a));
+            b = transform.InverseTransformPoint(granja.TransformPoint(b));
+        }
+        min = new Vector2(Mathf.Min(a.x, b.x) + radio, Mathf.Min(a.z, b.z) + radio);
+        max = new Vector2(Mathf.Max(a.x, b.x) - radio, Mathf.Max(a.z, b.z) - radio);
+        if (max.x < min.x) min.x = max.x = (min.x + max.x) * 0.5f;
+        if (max.y < min.y) min.y = max.y = (min.y + max.y) * 0.5f;
+        return true;
+    }
+
+    // Para la gallina del tutorial (no es un AnimalVisual): ¿hay zona de paseo?, un punto al azar dentro de ella
+    // y cómo meter un punto en ella. Todo en coordenadas del mundo.
+    public bool TieneZonaAves { get { return ZonaAves(0f, out _, out _); } }
+
+    public Vector3 PuntoZonaAvesMundo()
+    {
+        if (!ZonaAves(tamanoAnimal * 0.5f, out Vector2 mn, out Vector2 mx)) return transform.position;
+        float y = ZonaPuestos(out _, out _, out float ys) ? ys : 0f;
+        return transform.TransformPoint(new Vector3(Mathf.Lerp(mn.x, mx.x, Random.value), y, Mathf.Lerp(mn.y, mx.y, Random.value)));
+    }
+
+    public Vector3 LimitarZonaAvesMundo(Vector3 mundo)
+    {
+        if (!ZonaAves(tamanoAnimal * 0.5f, out Vector2 mn, out Vector2 mx)) return mundo;
+        Vector3 l = transform.InverseTransformPoint(mundo);
+        l.x = Mathf.Clamp(l.x, mn.x, mx.x);
+        l.z = Mathf.Clamp(l.z, mn.y, mx.y);
+        return transform.TransformPoint(l);
+    }
+
+    void OnDrawGizmosSelected()
+    {
+        if (!ZonaAves(0f, out Vector2 mn, out Vector2 mx)) return;
+        Gizmos.color = new Color(1f, 0.85f, 0.1f, 0.9f);
+        Gizmos.matrix = transform.localToWorldMatrix;
+        Gizmos.DrawWireCube(new Vector3((mn.x + mx.x) * 0.5f, 0.005f, (mn.y + mx.y) * 0.5f),
+                            new Vector3(mx.x - mn.x, 0.01f, mx.y - mn.y));
+        Gizmos.color = new Color(1f, 0.85f, 0.1f, 0.15f);
+        Gizmos.DrawCube(new Vector3((mn.x + mx.x) * 0.5f, 0.005f, (mn.y + mx.y) * 0.5f),
+                        new Vector3(mx.x - mn.x, 0.01f, mx.y - mn.y));
+    }
+
     // Corral cerrado (criadero...): rectángulo local por donde puede andar el centro de un animal de radio 'radio'.
+    // En el gallinero con zona de paseo, es esa zona (y funciona como un recinto: nadie sale de ella).
     bool LimitesRecinto(float radio, out Vector2 min, out Vector2 max)
     {
+        if (ZonaAves(radio, out min, out max)) return true;
         min = Vector2.zero;
         max = Vector2.zero;
         if (especie == Animal.Gallina) return false;   // el gallinero no tiene paredes: pasean por todo el patio
@@ -1180,6 +1247,14 @@ public class Corral : MonoBehaviour
     // Un punto cualquiera por donde pasear (local del corral).
     Vector3 PuntoPaseoAleatorio()
     {
+        // Gallinero con zona de paseo: un punto cualquiera dentro de ella.
+        if (ZonaAves(tamanoAnimal * 0.5f, out Vector2 zmin, out Vector2 zmax))
+        {
+            float yz = ZonaPuestos(out _, out _, out float yp) ? yp : 0f;
+            return new Vector3(Mathf.Lerp(zmin.x, zmax.x, Random.value), yz + alturaSueloExtra,
+                               Mathf.Lerp(zmin.y, zmax.y, Random.value));
+        }
+
         if (especie == Animal.Gallina && TieneRuta())
         {
             var ruta = gallinaPrincipal.Ruta;
@@ -1254,11 +1329,13 @@ public class Corral : MonoBehaviour
     public bool PlanPaseo(AnimalVisual v, List<Vector3> salida, out bool terminaEnRampa)
     {
         terminaEnRampa = false;
+        // Con zona de paseo nadie sube la rampa ni hace la vuelta grande (solo la gallina del tutorial, una vez).
+        bool zona = ZonaAves(0f, out _, out _);
         bool hayRampa = PieRampaLocal(out Vector3 pie);
-        bool hayVuelta = especie == Animal.Gallina && PuntosVuelta(vuelta);
+        bool hayVuelta = !zona && especie == Animal.Gallina && PuntosVuelta(vuelta);
 
         // A veces un adulto sube la rampa hasta la puerta y se queda un rato (solo uno a la vez).
-        if (hayRampa && !v.EnRampa && !v.Cria && Random.value < probabilidadRampa && !AlguienEnRampa(v))
+        if (!zona && hayRampa && !v.EnRampa && !v.Cria && Random.value < probabilidadRampa && !AlguienEnRampa(v))
         {
             // Si anda lejos (vuelta grande), vuelve primero junto al gallinero por los puntos de la vuelta.
             if (hayVuelta && new Vector2(v.transform.localPosition.x - pie.x, v.transform.localPosition.z - pie.z).magnitude > tamanoAnimal * 4f)
@@ -1796,6 +1873,7 @@ public class Corral : MonoBehaviour
         var juego = EstadoJuego.Instance;
         if (juego != null) juego.SumarLana(n);
         AudioJuego.En(AudioJuego.Recoger, transform.position);
+        Ajustes.Vibrar(Haptica.Tipo.Ligera);
         Avisar(n == 1 ? "¡Recogiste una lana!" : "¡Recogiste " + n + " lanas!");
         Guardado.GuardarAhora();
         return true;
@@ -1812,6 +1890,7 @@ public class Corral : MonoBehaviour
         var juego = EstadoJuego.Instance;
         if (juego != null) juego.SumarLeche(n);
         AudioJuego.En(AudioJuego.Recoger, transform.position);
+        Ajustes.Vibrar(Haptica.Tipo.Ligera);
         Avisar(n == 1 ? "¡Recogiste una leche!" : "¡Recogiste " + n + " leches!");
         Guardado.GuardarAhora();
         return true;
@@ -1831,6 +1910,7 @@ public class Corral : MonoBehaviour
         var juego = EstadoJuego.Instance;
         if (juego != null) for (int i = 0; i < n; i++) juego.SumarHuevo();
         AudioJuego.En(AudioJuego.Recoger, transform.position);
+        Ajustes.Vibrar(Haptica.Tipo.Ligera);
         Avisar(n == 1 ? "¡Recogiste un huevo!" : "¡Recogiste " + n + " huevos!");
         if (MisionController.Instance != null) MisionController.Instance.AlRecogerHuevo();
         return true;

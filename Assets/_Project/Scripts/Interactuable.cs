@@ -126,7 +126,7 @@ public class Interactuable : MonoBehaviour
 
             case Tipo.Granero:
                 bool atendido = MisionController.Instance != null && MisionController.Instance.AlTocarGranero();
-                if (atendido) break;
+                if (atendido) { AudioJuego.Ui(AudioJuego.AbrirGranero); break; }   // (al abrir el almacén suena en GraneroUI)
                 // Fuera de las misiones, el granero es el almacén general.
                 bool abierto = juego != null && juego.TieneLlave && GraneroUI.Abrir();
                 if (!abierto && tutorial != null) tutorial.Avisar("Es el granero de la chacra.");

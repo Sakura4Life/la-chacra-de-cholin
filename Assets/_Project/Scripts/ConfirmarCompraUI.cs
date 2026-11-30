@@ -116,6 +116,7 @@ public class ConfirmarCompraUI : MonoBehaviour
         Boton(botones, "Cancelar", "Cancelar", Cerrar);
 
         raiz.SetActive(false);
+        ModalVentana.Marcar(raiz);
     }
 
     static RectTransform Hijo(string nombre, Transform padre)

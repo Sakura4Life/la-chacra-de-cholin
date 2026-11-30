@@ -248,6 +248,7 @@ public class Gallina : MonoBehaviour, IAnimalVendible
         if (juego != null)
             for (int i = 0; i < n; i++) juego.SumarHuevo();
         AudioJuego.En(AudioJuego.Recoger, transform.position);
+        Ajustes.Vibrar(Haptica.Tipo.Ligera);
 
         Avisar(n == 1 ? "¡Recogiste un huevo!" : $"¡Recogiste {n} huevos!");
         if (MisionController.Instance != null) MisionController.Instance.AlRecogerHuevo();
@@ -361,9 +362,7 @@ public class Gallina : MonoBehaviour, IAnimalVendible
         if (adulta)
         {
             HacerAdulta();
-            transform.localPosition = (puestos != null && puestos.Length > 0)
-                ? Local(puestos[0])
-                : Local(puntoGallinero);
+            transform.localPosition = PosicionInicial();
         }
         else
         {
@@ -404,9 +403,7 @@ public class Gallina : MonoBehaviour, IAnimalVendible
     {
         enCaja = false;
         arriba = false;
-        transform.localPosition = (puestos != null && puestos.Length > 0)
-            ? Local(puestos[0])
-            : Local(puntoGallinero);
+        transform.localPosition = PosicionInicial();
         enabled = true;
     }
 
@@ -556,8 +553,12 @@ public class Gallina : MonoBehaviour, IAnimalVendible
         yield return StartCoroutine(Esperar(Random.Range(1f, 3f)));
         if (Interrumpida()) yield break;
 
+        // Con zona de paseo (gallinero) solo camina por ella: ya no sube a la puerta del gallinero.
+        var corral = Corral.De(Animal.Gallina);
+        bool zona = corral != null && corral.TieneZonaAves;
+
         // A veces sube a la puerta del gallinero un ratito.
-        if (puntoRampa != null && !arriba && Random.value < 0.2f)
+        if (!zona && puntoRampa != null && !arriba && Random.value < 0.2f)
         {
             yield return StartCoroutine(SubirRampa(true));
             if (Interrumpida()) yield break;
@@ -566,7 +567,28 @@ public class Gallina : MonoBehaviour, IAnimalVendible
             yield break;
         }
 
-        yield return StartCoroutine(IrAPuesto(ElegirPuesto()));
+        Vector3 destino = zona ? DesdeMundo(corral.PuntoZonaAvesMundo()) : ElegirPuesto();
+        if (zona && puntoGallinero != null) destino.y = Local(puntoGallinero).y;
+        yield return StartCoroutine(IrAPuesto(destino));
+    }
+
+    // Donde se coloca al cargar la partida o al volver de la caja: su primer puesto, dentro de la zona de paseo.
+    Vector3 PosicionInicial()
+    {
+        Vector3 p = (puestos != null && puestos.Length > 0 && puestos[0] != null) ? Local(puestos[0]) : Local(puntoGallinero);
+        var corral = Corral.De(Animal.Gallina);
+        if (corral != null && corral.TieneZonaAves)
+        {
+            float y = p.y;
+            p = DesdeMundo(corral.LimitarZonaAvesMundo(transform.parent != null ? transform.parent.TransformPoint(p) : p));
+            p.y = y;
+        }
+        return p;
+    }
+
+    Vector3 DesdeMundo(Vector3 mundo)
+    {
+        return transform.parent != null ? transform.parent.InverseTransformPoint(mundo) : mundo;
     }
 
     IEnumerator SubirRampa(bool interrumpible)

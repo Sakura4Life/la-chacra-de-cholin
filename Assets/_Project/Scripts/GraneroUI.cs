@@ -88,6 +88,7 @@ public class GraneroUI : MonoBehaviour
         textoVacio.text = "Tu granero está vacío.\nCosecha, recoge productos o compra semillas en la tienda.";
 
         raiz.SetActive(false);
+        ModalVentana.Marcar(raiz);
     }
 
     void Mostrar()
@@ -100,7 +101,7 @@ public class GraneroUI : MonoBehaviour
             EstadoJuego.Instance.OnCambio -= Refrescar;
             EstadoJuego.Instance.OnCambio += Refrescar;
         }
-        AudioJuego.Ui(AudioJuego.AbrirCorral);
+        AudioJuego.Ui(AudioJuego.AbrirGranero);   // puerta de cobertizo
         Refrescar();
     }
 

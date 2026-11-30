@@ -42,6 +42,7 @@ public class PausaUI : MonoBehaviour
     void Start()
     {
         panel.SetActive(false);
+        ModalVentana.Marcar(panel);
         botonPausa.onClick.AddListener(Abrir);
         botonContinuar.onClick.AddListener(Continuar);
         botonVibracion.onClick.AddListener(AlternarVibracion);
@@ -173,7 +174,7 @@ public class PausaUI : MonoBehaviour
     void AlternarVibracion()
     {
         Ajustes.Vibracion = !Ajustes.Vibracion;
-        if (Ajustes.Vibracion) Handheld.Vibrate();
+        if (Ajustes.Vibracion) Ajustes.Vibrar(Haptica.Tipo.Media);   // confirmación: así se siente cómo vibra
         Refrescar();
     }
 

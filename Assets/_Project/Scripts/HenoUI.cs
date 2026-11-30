@@ -2,8 +2,9 @@ using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
 
-// Ventana del botón Heno del HUD: muestra las raciones que tienes y deja elegir cuántas comprar
-// (igual que la compra de heno de la pestaña Animales de la tienda). Se crea por código la primera vez.
+// Ventana del botón Heno del HUD (el único sitio donde se compra heno): muestra las raciones que tienes y deja
+// elegir cuántas comprar, de una en una y hasta 10 por compra, igual que en la tienda. La cantidad elegida se
+// mantiene después de comprar. Se crea por código la primera vez.
 public class HenoUI : MonoBehaviour
 {
     static HenoUI instancia;
@@ -12,6 +13,7 @@ public class HenoUI : MonoBehaviour
     TMP_Text textoTienes, textoCantidad, textoComprar, textoMensaje;
     Button botonComprar, botonMenos, botonMas, botonMax;
     int cantidad = 1;
+    const int MaximoPorCompra = 10;
 
     public static void Abrir()
     {
@@ -67,6 +69,7 @@ public class HenoUI : MonoBehaviour
         EstiloUI.Colocar(textoMensaje.rectTransform, new Vector2(0.5f, 1f), new Vector2(0f, -672f), new Vector2(760f, 90f));
 
         raiz.SetActive(false);
+        ModalVentana.Marcar(raiz);
     }
 
     void Mostrar()
@@ -97,21 +100,23 @@ public class HenoUI : MonoBehaviour
         return m != null && m.SolarLibre;
     }
 
+    // Lo más que se puede elegir: lo que alcanzan tus monedas, hasta 10.
     int Maximo()
     {
         var j = EstadoJuego.Instance;
-        return j != null ? Mathf.Max(1, j.Monedas / Mathf.Max(1, AnimalDatos.PrecioHeno)) : 1;
+        int alcanza = j != null ? j.Monedas / Mathf.Max(1, AnimalDatos.PrecioHeno) : 1;
+        return Mathf.Clamp(alcanza, 1, MaximoPorCompra);
     }
 
     void Cambiar(int delta)
     {
-        cantidad = Mathf.Clamp(cantidad + delta, 1, Mathf.Max(1, Mathf.Min(99, Maximo())));
+        cantidad = Mathf.Clamp(cantidad + delta, 1, Maximo());
         Refrescar();
     }
 
     void PonerMaximo()
     {
-        cantidad = Mathf.Clamp(Maximo(), 1, 99);
+        cantidad = Maximo();
         Refrescar();
     }
 
@@ -131,7 +136,7 @@ public class HenoUI : MonoBehaviour
             AudioJuego.Ui(AudioJuego.Comprar);
             textoMensaje.color = EstiloUI.Verde;
             textoMensaje.text = "Compraste " + cantidad + (cantidad == 1 ? " ración" : " raciones") + " de heno: -" + costo + " monedas.";
-            cantidad = 1;
+            // La cantidad se queda como estaba para poder repetir la compra.
         }
         else
         {
@@ -154,6 +159,7 @@ public class HenoUI : MonoBehaviour
         bool puede = Permitido(out string motivo) && j != null && j.Monedas >= costo;
         botonComprar.interactable = puede;
         botonMenos.interactable = cantidad > 1;
+        botonMas.interactable = cantidad < Maximo();
         if (!Permitido(out _) && string.IsNullOrEmpty(textoMensaje.text))
         {
             textoMensaje.color = EstiloUI.ColorTextoSuave;

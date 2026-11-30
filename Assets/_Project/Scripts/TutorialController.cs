@@ -49,6 +49,7 @@ public class TutorialController : MonoBehaviour
     void Start()
     {
         panelNota.SetActive(false);
+        ModalVentana.Marcar(panelNota);
         hud.alpha = 0f;
         MostrarPista("");
     }

@@ -110,8 +110,10 @@ public static class Ajustes
         PlayerPrefs.Save();
     }
 
-    public static void Vibrar()
+    // Vibración del teléfono si el jugador la tiene activada. Sin tipo = celebración (los hitos de siempre).
+    public static void Vibrar(Haptica.Tipo tipo = Haptica.Tipo.Celebracion)
     {
-        if (Vibracion) Handheld.Vibrate();
+        if (Vibracion) Haptica.Reproducir(tipo);
+        else if (Debug.isDebugBuild) Debug.Log("[Vibración] " + tipo + ": apagada en los ajustes");
     }
 }

@@ -95,6 +95,12 @@ public class InterfazJuego : MonoBehaviour
     Image fondoMensaje;
 
     int ultimasMonedas = -1;
+
+    // Monedas de una entrega que todavía "vuelan" hacia el contador (EfectoEntrega las va soltando al llegar).
+    int monedasRetenidas;
+    float limiteRetencion;
+    RectTransform iconoMonedas;
+    public RectTransform IconoMonedas => iconoMonedas;
     float pulsoMonedas;
     float proximoEstilo, proximoRefresco;
     Rect ultimaZonaSegura;
@@ -134,6 +140,7 @@ public class InterfazJuego : MonoBehaviour
 
         if (EstadoJuego.Instance != null) EstadoJuego.Instance.OnCambio += RefrescarInventario;
         PedidosCaja.OnPedidoNuevo += MostrarAvisoPedido;
+        EfectoEntrega.Instalar(GetComponent<Canvas>());
 
         RefrescarInventario();
         Refrescar();
@@ -245,7 +252,8 @@ public class InterfazJuego : MonoBehaviour
         EstiloUI.Colocar(barraSuperior, new Vector2(0.5f, 1f), new Vector2(0f, -ArribaBarra), new Vector2(AnchoBarra, AltoBarra));
 
         float x = 0f;
-        pastillaMonedas = Pastilla("Monedas", EstiloUI.Icono("moneda"), x, 290f, out textoMonedas, out _);
+        pastillaMonedas = Pastilla("Monedas", EstiloUI.Icono("moneda"), x, 290f, out textoMonedas, out Image icMonedas);
+        iconoMonedas = icMonedas.rectTransform;
         x += 290f + 16f;
         Pastilla("Hora", sol, x, 270f, out textoHora, out iconoHora);
         x += 270f + 16f;
@@ -599,11 +607,13 @@ public class InterfazJuego : MonoBehaviour
         var j = EstadoJuego.Instance;
         if (j != null)
         {
-            if (j.Monedas != ultimasMonedas)
+            if (monedasRetenidas > 0 && Time.unscaledTime > limiteRetencion) monedasRetenidas = 0;
+            int mostrar = Mathf.Max(0, j.Monedas - monedasRetenidas);
+            if (mostrar != ultimasMonedas)
             {
                 if (ultimasMonedas >= 0) pulsoMonedas = 1f;
-                ultimasMonedas = j.Monedas;
-                textoMonedas.text = j.Monedas.ToString();
+                ultimasMonedas = mostrar;
+                textoMonedas.text = mostrar.ToString();
             }
             textoAgua.text = j.Agua + "/" + j.AguaMax;
 
@@ -640,6 +650,24 @@ public class InterfazJuego : MonoBehaviour
             y -= PasoBoton;
         }
     }
+
+    // ---------- Monedas de una entrega ----------
+
+    // Al entregar, el contador no sube de golpe: espera a que lleguen las monedas del efecto.
+    public void RetenerMonedas(int cantidad)
+    {
+        monedasRetenidas += Mathf.Max(0, cantidad);
+        limiteRetencion = Time.unscaledTime + 45f;   // por si la caja nunca llega a irse
+        Refrescar();
+    }
+
+    public void LiberarMonedas(int cantidad)
+    {
+        monedasRetenidas = cantidad == int.MaxValue ? 0 : Mathf.Max(0, monedasRetenidas - cantidad);
+        Refrescar();
+    }
+
+    public void PulsoMonedas() { pulsoMonedas = 1f; }
 
     static void Visible(BotonLateral b, bool ver)
     {
@@ -842,6 +870,7 @@ public class InterfazJuego : MonoBehaviour
         foreach (var c in ocultos) if (c != null) c.enabled = true;
 
         AudioJuego.Ui(AudioJuego.Foto);
+        Ajustes.Vibrar(Haptica.Tipo.Media);
         StartCoroutine(Destello());
         StartCoroutine(Miniatura(foto));
 

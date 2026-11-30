@@ -140,6 +140,7 @@ public class SolarEdificios : MonoBehaviour
 
         juego.MarcarEdificio(e);
         Colocar(e, true);
+        Ajustes.Vibrar(Haptica.Tipo.Celebracion);
         Guardado.GuardarAhora();
         mensaje = EdificioDatos.MensajeCompra(e, precio);
         return true;

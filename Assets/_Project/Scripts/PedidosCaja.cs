@@ -59,6 +59,11 @@ public class PedidosCaja : MonoBehaviour
     [SerializeField] float factorTamano = 1.4f;
     [Tooltip("Multiplica el tamaño de los animales dentro de la caja (1 = su tamaño en el corral).")]
     [SerializeField] float factorTamanoAnimal = 1.3f;
+    [Tooltip("Agranda cultivos, huevos, lana y leche por igual (1 = sin cambio). Si el pedido trae muchos, se reduce solo " +
+             "para que quepan en dos capas dentro de la caja.")]
+    [SerializeField, Range(1f, 2.5f)] float aumentoProductos = 1.5f;
+    [Tooltip("Lado mayor máximo de un producto, como fracción del lado corto del interior de la caja.")]
+    [SerializeField, Range(0.2f, 0.7f)] float ladoMaximo = 0.5f;
 
     [Header("Dónde caen (el amarillo que se ve al seleccionar la caja es su interior)")]
     [Tooltip("El modelo de la caja. Si lo dejas vacío se busca un hijo llamado ModeloCaja.")]
@@ -461,8 +466,7 @@ public class PedidosCaja : MonoBehaviour
         }
         j.CobrarPedido(monedas, cultivos);
         OnCambio?.Invoke();
-        Ajustes.Vibrar();
-        return true;
+        return true;   // (la vibración de celebración va con el efecto, cuando la caja se lleva el pedido)
     }
 
     // La llama el panel al cerrarse. Los productos nuevos caen en la caja (también los de un pedido recién
@@ -490,6 +494,40 @@ public class PedidosCaja : MonoBehaviour
     }
 
     // ---------- Modelos dentro de la caja ----------
+
+    // Tamaño de un producto antes de agrandarlo (en unidades de granja).
+    float TamanoBase(Producto p)
+    {
+        return ((p == Producto.Huevo || p == Producto.Lana || p == Producto.Leche) ? tamanoHuevo : tamanoModelo) * factorTamano;
+    }
+
+    // Cuánto se agrandan todos los productos de este pedido (el mismo factor para todos, así se ven proporcionados):
+    // 'aumentoProductos', sin que el más grande pase de 'ladoMaximo' del lado corto de la caja, y sin que los del
+    // pedido completo dejen de caber en dos capas.
+    float FactorProductos()
+    {
+        float k = aumentoProductos;
+        if (!InteriorCaja(out Interior caja)) return Mathf.Max(1f, k);
+
+        float a = caja.ejeA.magnitude * 0.9f, b = caja.ejeB.magnitude * 0.9f;   // medias longitudes útiles
+        float mayor = tamanoModelo * factorTamano;
+        float maximo = 2f * Mathf.Min(a, b) * ladoMaximo;
+        if (mayor * k > maximo) k = maximo / Mathf.Max(1e-6f, mayor);
+
+        if (pedido != null)
+        {
+            float huella = 0f;
+            foreach (var l in pedido.lineas)
+            {
+                if (l == null || PedidoAnimales.EsAnimal(l.P, out _)) continue;
+                float s = TamanoBase(l.P);
+                huella += l.requerido * s * s * 0.6f;   // un producto acostado ocupa algo más de la mitad de su cuadrado
+            }
+            float area = (2f * a) * (2f * b) * areaApilado;
+            if (huella > 1e-9f) k = Mathf.Min(k, Mathf.Sqrt(2f * area / huella));
+        }
+        return Mathf.Max(1f, k);
+    }
 
     GameObject ModeloDe(Producto p)
     {
@@ -588,20 +626,23 @@ public class PedidosCaja : MonoBehaviour
         {
             GameObject modelo = ModeloDe(p);
             if (modelo == null) return false;
-            float tamano = ((p == Producto.Huevo || p == Producto.Lana || p == Producto.Leche) ? tamanoHuevo : tamanoModelo) * factorTamano;
+            float tamano = TamanoBase(p) * FactorProductos();
             t = ModeloUtil.CrearNormalizado(modelo, transform, tamano, "Pedido_" + modelo.name);
         }
 
-        float radio = 0.02f, alto = 0.02f;
+        float radio = 0.02f, alto = 0.02f, contencion = 0.02f;
         float escala = Mathf.Max(1e-5f, transform.lossyScale.x);
         if (ModeloUtil.Limites(t.gameObject, out Bounds b))
         {
             radio = Mathf.Max(b.size.x, b.size.z) * 0.5f / escala;
+            // Lo que ocupa a lo ancho gire como gire (media diagonal): así nunca asoma por las paredes.
+            // (Los animales, más largos que la caja algunos, se reparten como antes.)
+            contencion = esAnimal ? 0f : new Vector2(b.size.x, b.size.z).magnitude * 0.5f / escala;
             if (esAnimal) radio *= FactorRadioAnimal;
             alto = b.size.y / escala;
         }
 
-        if (!Colocar(radio, out Vector3 pl, out float suelo))
+        if (!Colocar(radio, contencion, out Vector3 pl, out float suelo))
         {
             Destroy(t.gameObject);
             return false;
@@ -652,7 +693,7 @@ public class PedidosCaja : MonoBehaviour
 
     // Busca dónde cae: prueba varios puntos al azar dentro de la caja y se queda con el más bajo (primero se
     // llena el fondo y, cuando no queda sitio libre, los nuevos se apoyan encima de los que ya están).
-    bool Colocar(float radio, out Vector3 pl, out float suelo)
+    bool Colocar(float radio, float contencion, out Vector3 pl, out float suelo)
     {
         pl = Vector3.zero;
         suelo = 0f;
@@ -662,8 +703,10 @@ public class PedidosCaja : MonoBehaviour
         // girado respecto a los ejes: se avanza a lo largo de sus propios ejes (a y b).
         float a = caja.ejeA.magnitude, b = caja.ejeB.magnitude;
         Vector3 ua = caja.ejeA / Mathf.Max(1e-6f, a), ub = caja.ejeB / Mathf.Max(1e-6f, b);
-        float ra = Mathf.Max(0f, a * areaApilado - radio * 0.6f);
-        float rb = Mathf.Max(0f, b * areaApilado - radio * 0.6f);
+        // El centro se queda lo bastante lejos de las paredes (el 90 % del interior, por su grosor) para que el
+        // modelo entero quede dentro.
+        float ra = Mathf.Max(0f, Mathf.Min(a * areaApilado - radio * 0.6f, a * 0.9f - contencion));
+        float rb = Mathf.Max(0f, Mathf.Min(b * areaApilado - radio * 0.6f, b * 0.9f - contencion));
         float fondoY = caja.centro.y - caja.ejeV.y + 2f * caja.ejeV.y * alturaFondo;
 
         // Se prueban varios puntos: gana el más bajo y, entre los que quedan igual de bajos, el más despejado
@@ -876,6 +919,9 @@ public class PedidosCaja : MonoBehaviour
         // Los productos que faltaban por caer terminan de caer antes de que la caja se vaya.
         yield return new WaitForSeconds(Mathf.Max(0f, espera) + Mathf.Max(0f, segundosAsentar));
 
+        // Celebración (confeti, monedas al contador...) mientras la caja se va.
+        EfectoEntrega.Reproducir(CentroCaja(), UltimaRecompensa);
+
         float dur = Mathf.Max(0.1f, segundosSalida);
         for (float e = 0f; e < dur;)
         {
@@ -908,8 +954,19 @@ public class PedidosCaja : MonoBehaviour
         if (colision != null) colision.enabled = true;
         animando = false;
         // El HUD muestra el aviso de pedido nuevo con su recompensa (se puede tocar para abrir la caja).
+        Ajustes.Vibrar(Haptica.Tipo.Media);
         if (OnPedidoNuevo != null) OnPedidoNuevo(this);
         else Avisar("Llegó un pedido nuevo a la caja.");
+    }
+
+    // Centro visible de la caja (con sus productos) en el mundo.
+    Vector3 CentroCaja()
+    {
+        var rs = GetComponentsInChildren<Renderer>();
+        if (rs.Length == 0) return transform.position;
+        Bounds b = rs[0].bounds;
+        for (int i = 1; i < rs.Length; i++) b.Encapsulate(rs[i].bounds);
+        return b.center;
     }
 
     static float EaseOutBounce(float x)

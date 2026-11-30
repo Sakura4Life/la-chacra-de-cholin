@@ -18,6 +18,8 @@ public class AudioJuego : MonoBehaviour
     public const string Vender = "Efectos/Tienda/Vender";
     public const string AbrirPedido = "Efectos/Pedidos/Abrir";
     public const string Entregar = "Efectos/Pedidos/Entregar";
+    public const string CompletarPedido = "Efectos/Pedidos/Completar";   // la caja se lleva el pedido (celebración)
+    public const string AbrirGranero = "Efectos/Granero/Abrir";          // puerta de cobertizo
     public const string Sembrar = "Efectos/Granja/Sembrar";
     public const string Regar = "Efectos/Granja/Regar";
     public const string Cosechar = "Efectos/Granja/Cosechar";
@@ -68,6 +70,7 @@ public class AudioJuego : MonoBehaviour
         musica = Fuente2D("Musica", true);
         ambiente = Fuente2D("Ambiente", true);
         interfaz = Fuente2D("Interfaz", false);
+        interfaz.volume = 1f;   // (Fuente2D la crea en 0 para el fundido de música y ambiente: los efectos 2D no se oían)
         // En pausa se detienen música, ambiente, animales y efectos; solo suenan los botones del menú.
         interfaz.ignoreListenerPause = true;
 
@@ -106,10 +109,16 @@ public class AudioJuego : MonoBehaviour
     // Efecto de interfaz (2D).
     public static void Ui(string ruta, float volumen = 1f)
     {
+        // Todo lo que no se puede hacer (sin monedas, sin agua, sin semillas...) suena con Error: además vibra.
+        if (ruta == Error) Ajustes.Vibrar(Haptica.Tipo.Error);
+
         float nivel = Ajustes.Factor(Ajustes.Efectos);
-        if (instancia == null || nivel <= 0f) return;
-        var clip = CatalogoSonidos.Azar(ruta);
-        if (clip == null) return;
+        var clip = instancia != null && nivel > 0f ? CatalogoSonidos.Azar(ruta) : null;
+        if (ruta != Click && Debug.isDebugBuild)
+            Debug.Log("[Audio] " + ruta + " → " + (instancia == null ? "SIN AudioJuego" : clip == null ? "sin clip (" + CatalogoSonidos.Carpeta(ruta).Length + " en la carpeta)" : clip.name + " " + clip.loadState)
+                      + " · vol " + (VolInterfaz * nivel * Propio(ruta) * volumen).ToString("0.00") + " · general " + AudioListener.volume.ToString("0.00")
+                      + (AudioListener.pause ? " · PAUSA" : "") + (instancia != null && !instancia.interfaz.isActiveAndEnabled ? " · fuente apagada" : ""));
+        if (instancia == null || nivel <= 0f || clip == null) return;
         instancia.frameUltimoEfecto = Time.frameCount;
         instancia.interfaz.PlayOneShot(clip, VolInterfaz * nivel * Propio(ruta) * volumen);
     }

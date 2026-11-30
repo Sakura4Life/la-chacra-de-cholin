@@ -123,7 +123,9 @@ public class AlimentarUI : MonoBehaviour
         {
             var fila = new Fila();
             var rt = Hijo("Fila", lista);
-            rt.gameObject.AddComponent<Image>().color = ColorFila;
+            var fondoFila = rt.gameObject.AddComponent<Image>();
+            fondoFila.color = ColorFila;
+            EstiloUI.Redondear(fondoFila, 32f);
             var vertical = rt.gameObject.AddComponent<VerticalLayoutGroup>();
             vertical.padding = new RectOffset(16, 16, 10, 10);
             vertical.spacing = 8f;
@@ -223,6 +225,7 @@ public class AlimentarUI : MonoBehaviour
         boton.onClick.AddListener(Cerrar);
 
         raiz.SetActive(false);
+        ModalVentana.Marcar(raiz);
     }
 
     static RectTransform Hijo(string nombre, Transform padre)
@@ -253,8 +256,10 @@ public class AlimentarUI : MonoBehaviour
         var rt = Hijo(nombre, padre);
         var imagen = rt.gameObject.AddComponent<Image>();
         imagen.color = ColorBoton;
+        EstiloUI.Redondear(imagen, 26f);
         var boton = rt.gameObject.AddComponent<Button>();
         boton.targetGraphic = imagen;
+        EstiloUI.Pulsable(boton);
         rt.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
 
         etiqueta = Texto(rt, "Texto", 36f, TextAlignmentOptions.Center, ColorTextoBoton);

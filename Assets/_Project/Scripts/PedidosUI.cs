@@ -44,6 +44,7 @@ public class PedidosUI : MonoBehaviour
     {
         Construir();
         raiz.SetActive(false);
+        ModalVentana.Marcar(raiz);
     }
 
     // ---------- Abrir y cerrar ----------
@@ -159,7 +160,8 @@ public class PedidosUI : MonoBehaviour
             var fila = new FilaUI();
 
             var rt = Hijo("Linea_" + i, lista);
-            rt.gameObject.AddComponent<Image>().color = colorFila;
+            EstiloUI.Redondear(rt.gameObject.AddComponent<Image>(), 32f);   // la forma desde el principio (sin parpadeo)
+            rt.GetComponent<Image>().color = colorFila;
             rt.gameObject.AddComponent<LayoutElement>().preferredHeight = 120f;
             var h = rt.gameObject.AddComponent<HorizontalLayoutGroup>();
             h.padding = new RectOffset(16, 16, 10, 10);
@@ -217,8 +219,10 @@ public class PedidosUI : MonoBehaviour
         var rt = Hijo(nombre, padre);
         var imagen = rt.gameObject.AddComponent<Image>();
         imagen.color = colorBoton;
+        EstiloUI.Redondear(imagen, 26f);
         var boton = rt.gameObject.AddComponent<Button>();
         boton.targetGraphic = imagen;
+        EstiloUI.Pulsable(boton);
 
         var medida = rt.gameObject.AddComponent<LayoutElement>();
         if (ancho > 0f) medida.preferredWidth = ancho; else medida.flexibleWidth = 1f;
@@ -268,6 +272,8 @@ public class PedidosUI : MonoBehaviour
         if (caja == null) return;
         if (caja.Entregar(out int monedas))
         {
+            // Las monedas suben al contador cuando la caja se va, con el efecto de entrega.
+            if (InterfazJuego.Instance != null) InterfazJuego.Instance.RetenerMonedas(monedas);
             AudioJuego.Ui(AudioJuego.Entregar);
             mensaje.text = $"¡Pedido entregado! +{monedas} monedas";
         }
