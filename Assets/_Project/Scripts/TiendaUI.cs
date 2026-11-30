@@ -25,13 +25,17 @@ public class TiendaUI : MonoBehaviour
     [SerializeField] float margenInferior = 260f;
     [SerializeField] float margenLateral = 30f;
 
-    [Header("Aspecto")]
-    [SerializeField] Color colorFila = new Color(0.16f, 0.10f, 0.06f, 0.92f);
-    [SerializeField] Color colorBoton = new Color(0.96f, 0.92f, 0.84f, 1f);
-    [SerializeField] Color colorTextoBoton = new Color(0.12f, 0.08f, 0.04f, 1f);
-    [SerializeField] Color colorTexto = Color.white;
-    [SerializeField] Color colorPestana = new Color(0.35f, 0.22f, 0.12f, 1f);
-    [SerializeField] Color colorPestanaElegida = new Color(0.96f, 0.76f, 0.20f, 1f);
+    // Aspecto: colores comunes de toda la interfaz (EstiloUI).
+    static Color colorFila => EstiloUI.Fila;
+    static Color colorBoton => EstiloUI.ColorBoton;
+    static Color colorTextoBoton => EstiloUI.ColorTexto;
+    static Color colorTexto => EstiloUI.ColorTexto;
+    static Color colorPestana => EstiloUI.ColorBoton;
+    static Color colorPestanaElegida => EstiloUI.Acento;
+    static Color colorTextoElegida => EstiloUI.ColorTextoAcento;
+
+    // Orden en que se ven las pestañas (Bonus a la derecha de todo).
+    static readonly Pestana[] ordenPestanas = { Pestana.Vender, Pestana.Semillas, Pestana.Edificios, Pestana.Animales, Pestana.Bonus };
 
     [Header("Elementos antiguos (se ocultan solos; puedes borrarlos del panel)")]
     [SerializeField] FilaVenta filaTomates;
@@ -143,6 +147,7 @@ public class TiendaUI : MonoBehaviour
         for (int i = 0; i < cantVenta.Length; i++) cantVenta[i] = 1;
         for (int i = 0; i < cantCompra.Length; i++) cantCompra[i] = 1;
         panel.SetActive(true);
+        AudioJuego.Ui(AudioJuego.AbrirTienda);
         ElegirPestana(Pestana.Vender);
     }
 
@@ -177,11 +182,11 @@ public class TiendaUI : MonoBehaviour
         capaBarra.childForceExpandWidth = true;
         capaBarra.childForceExpandHeight = true;
 
-        string[] nombres = { "Vender", "Semillas", "Bonus", "Edificios", "Animales" };
-        for (int i = 0; i < nombres.Length; i++)
+        for (int i = 0; i < ordenPestanas.Length; i++)
         {
-            var p = (Pestana)i;
-            var b = CrearBoton(barra, "Pestana_" + nombres[i], nombres[i], 0f, 90f, colorPestana, colorTexto,
+            var p = ordenPestanas[i];
+            string nombre = p.ToString();
+            var b = CrearBoton(barra, "Pestana_" + nombre, nombre, 0f, 90f, colorPestana, colorTexto,
                 () => ElegirPestana(p), out TMP_Text texto);
             fondosPestana.Add(b.GetComponent<Image>());
             textosPestana.Add(texto);
@@ -232,9 +237,9 @@ public class TiendaUI : MonoBehaviour
         firma = "";   // fuerza a reconstruir la lista
         for (int i = 0; i < fondosPestana.Count; i++)
         {
-            bool elegida = i == (int)pestana;
+            bool elegida = ordenPestanas[i] == pestana;
             fondosPestana[i].color = elegida ? colorPestanaElegida : colorPestana;
-            textosPestana[i].color = elegida ? colorTextoBoton : colorTexto;
+            textosPestana[i].color = elegida ? colorTextoElegida : colorTexto;
         }
         Refrescar();
         if (scroll != null) scroll.verticalNormalizedPosition = 1f;
@@ -259,6 +264,7 @@ public class TiendaUI : MonoBehaviour
     {
         var rt = Hijo(nombre, padre);
         var t = rt.gameObject.AddComponent<TextMeshProUGUI>();
+        EstiloUI.AplicarFuente(t);   // la fuente desde el principio (sin parpadeo)
         t.fontSize = tamano;
         t.alignment = alineacion;
         t.color = color;
@@ -339,7 +345,7 @@ public class TiendaUI : MonoBehaviour
                 () => PonerMaximo(fila), out _);
         }
 
-        fila.boton = CrearBoton(controles, "Accion", "", 0f, 90f, colorBoton, colorTextoBoton,
+        fila.boton = CrearBoton(controles, "Accion", "", 0f, 90f, EstiloUI.Acento, EstiloUI.ColorTextoAcento,
             () => Pulsar(fila), out fila.accion);
 
         filas.Add(fila);
@@ -350,7 +356,7 @@ public class TiendaUI : MonoBehaviour
     {
         var fb = new FilaBonus { producto = p };
         string nombre = TituloProducto(p);
-        fb.boton = CrearBoton(contenido, "Bonus_" + p, "x2 " + nombre, 0f, 100f, colorBoton, colorTextoBoton,
+        fb.boton = CrearBoton(contenido, "Bonus_" + p, "x2 " + nombre, 0f, 100f, EstiloUI.Acento, EstiloUI.ColorTextoAcento,
             () => ActivarBonus(p), out _);
         filasBonus.Add(fb);
     }
@@ -463,7 +469,7 @@ public class TiendaUI : MonoBehaviour
             medida.flexibleWidth = 1f;
             medida.preferredHeight = 90f;
 
-            fila.boton = CrearBoton(rt, "Accion", "", 340f, 90f, colorBoton, colorTextoBoton, alPulsar, out fila.accion);
+            fila.boton = CrearBoton(rt, "Accion", "", 340f, 90f, EstiloUI.Acento, EstiloUI.ColorTextoAcento, alPulsar, out fila.accion);
             filasGen.Add(fila);
             return fila;
         }
@@ -479,7 +485,7 @@ public class TiendaUI : MonoBehaviour
         fila.etiqueta = CrearTexto(rt, "Etiqueta", 30f, TextAlignmentOptions.MidlineLeft, colorTexto);
         fila.etiqueta.gameObject.AddComponent<LayoutElement>().preferredHeight = 110f;
 
-        fila.boton = CrearBoton(rt, "Accion", "", 0f, 90f, colorBoton, colorTextoBoton, alPulsar, out fila.accion);
+        fila.boton = CrearBoton(rt, "Accion", "", 0f, 90f, EstiloUI.Acento, EstiloUI.ColorTextoAcento, alPulsar, out fila.accion);
 
         filasGen.Add(fila);
         return fila;
@@ -644,6 +650,7 @@ public class TiendaUI : MonoBehaviour
 
         animalPendiente = 0;
         int ganado = j.VenderAnimal(e.animal);
+        AudioJuego.Ui(ganado > 0 ? AudioJuego.Vender : AudioJuego.Error);
         textoMensaje.text = ganado > 0
             ? "Vendiste: " + e.nombre + " (+" + ganado + " monedas)."
             : "No se pudo vender ese animal.";
@@ -664,14 +671,16 @@ public class TiendaUI : MonoBehaviour
     {
         var solar = SolarEdificios.Instance;
         if (solar == null) { textoMensaje.text = "Coloca primero tu granja."; return; }
-        solar.Comprar(e, out string mensaje);
+        bool ok = solar.Comprar(e, out string mensaje);
+        AudioJuego.Ui(ok ? AudioJuego.Comprar : AudioJuego.Error);
         textoMensaje.text = mensaje;
         Refrescar();
     }
 
     void ComprarAnimal(Animal a)
     {
-        Corral.Comprar(a, out string mensaje);
+        bool ok = Corral.Comprar(a, out string mensaje);
+        AudioJuego.Ui(ok ? AudioJuego.Comprar : AudioJuego.Error);
         textoMensaje.text = mensaje;
         Refrescar();
     }
@@ -680,7 +689,9 @@ public class TiendaUI : MonoBehaviour
     {
         var j = EstadoJuego.Instance;
         if (j == null) return;
-        textoMensaje.text = j.ComprarHeno(raciones, out int costo)
+        bool ok = j.ComprarHeno(raciones, out int costo);
+        AudioJuego.Ui(ok ? AudioJuego.Comprar : AudioJuego.Error);
+        textoMensaje.text = ok
             ? "Compraste " + raciones + " raciones de heno: -" + costo + " monedas."
             : "No te alcanzan las monedas.";
         Refrescar();
@@ -753,6 +764,7 @@ public class TiendaUI : MonoBehaviour
 
         int pedido = f.unica ? 1 : Cantidad(f);
         int total = j.VenderCantidad(p, pedido, out int vendidas);
+        AudioJuego.Ui(total > 0 ? AudioJuego.Vender : AudioJuego.Error);
         if (total <= 0)
             textoMensaje.text = "No tienes nada de eso para vender.";
         else if (esAnimal)
@@ -769,9 +781,15 @@ public class TiendaUI : MonoBehaviour
 
         int n = Cantidad(f);
         if (j.ComprarSemillas(f.cultivo, n, out int costo))
+        {
+            AudioJuego.Ui(AudioJuego.Comprar);
             textoMensaje.text = $"Compraste {n} semillas de {CultivoDatos.Nombre(f.cultivo)}: -{costo} monedas";
+        }
         else
+        {
+            AudioJuego.Ui(AudioJuego.Error);
             textoMensaje.text = "No te alcanzan las monedas.";
+        }
         Refrescar();
     }
 
@@ -781,9 +799,15 @@ public class TiendaUI : MonoBehaviour
         if (j == null) return;
 
         if (j.ActivarBonus(p, out string motivo))
+        {
+            AudioJuego.Ui(AudioJuego.Comprar);
             textoMensaje.text = $"¡Bonificador activo! Lo que vendas de {EstadoJuego.NombreProducto(p)} vale el doble.";
+        }
         else
+        {
+            AudioJuego.Ui(AudioJuego.Error);
             textoMensaje.text = motivo;
+        }
         Refrescar();
     }
 

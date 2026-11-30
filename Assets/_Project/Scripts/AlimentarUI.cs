@@ -16,12 +16,12 @@ public class AlimentarUI : MonoBehaviour
         public readonly List<Alimento> alimentos = new List<Alimento>();
     }
 
-    static readonly Color ColorVelo = new Color(0f, 0f, 0f, 0.6f);
-    static readonly Color ColorPanel = new Color(0.20f, 0.12f, 0.07f, 0.97f);
-    static readonly Color ColorFila = new Color(0.30f, 0.19f, 0.11f, 1f);
-    static readonly Color ColorBoton = new Color(0.96f, 0.92f, 0.84f, 1f);
-    static readonly Color ColorTextoBoton = new Color(0.12f, 0.08f, 0.04f, 1f);
-    static readonly Color ColorMensaje = new Color(0.55f, 0.90f, 0.45f, 1f);
+    static readonly Color ColorVelo = EstiloUI.Velo;
+    static readonly Color ColorPanel = EstiloUI.Panel;
+    static readonly Color ColorFila = EstiloUI.Fila;
+    static readonly Color ColorBoton = EstiloUI.ColorBoton;
+    static readonly Color ColorTextoBoton = EstiloUI.ColorTexto;
+    static readonly Color ColorMensaje = EstiloUI.Verde;
 
     GameObject raiz;
     TMP_Text titulo, mensaje;
@@ -66,6 +66,7 @@ public class AlimentarUI : MonoBehaviour
         cantidadFilas = -1;
         raiz.transform.SetAsLastSibling();
         raiz.SetActive(true);
+        AudioJuego.Ui(AudioJuego.AbrirCorral);
         Refrescar();
     }
 
@@ -159,7 +160,8 @@ public class AlimentarUI : MonoBehaviour
     void Alimentar(int indice, Alimento alimento)
     {
         if (corral == null) return;
-        corral.Alimentar(indice, alimento, out string texto);
+        bool ok = corral.Alimentar(indice, alimento, out string texto);
+        if (!ok) AudioJuego.Ui(AudioJuego.Error);    // si come, el sonido sale del animal (AnimalVisual / Gallina)
         mensaje.text = texto;
         Refrescar();
     }
@@ -234,6 +236,7 @@ public class AlimentarUI : MonoBehaviour
     {
         var rt = Hijo(nombre, padre);
         var t = rt.gameObject.AddComponent<TextMeshProUGUI>();
+        EstiloUI.AplicarFuente(t);   // la fuente desde el principio (sin parpadeo)
         t.fontSize = tamano;
         t.alignment = alineacion;
         t.color = color;

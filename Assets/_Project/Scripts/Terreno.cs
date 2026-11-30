@@ -204,10 +204,12 @@ public class Terreno : MonoBehaviour
         if (comprada || juego == null) return;
         if (!juego.GastarMonedas(precio))
         {
+            AudioJuego.Ui(AudioJuego.Error);
             Avisar("No te alcanzan las monedas para esta parcela.");
             return;
         }
         Desbloquear(true);
+        AudioJuego.Ui(AudioJuego.Comprar);
         Avisar("¡Parcela comprada! Ya puedes sembrar en ella.");
         Guardado.GuardarAhora();
     }

@@ -428,7 +428,7 @@ public class Corral : MonoBehaviour
                 comiendo = v.Comiendo,
                 comido = v.ComidoSegundos,
                 raciones = v.Raciones,
-                gallo = v.Tipo == Animal.Gallo,
+                gallo = AnimalDatos.EsMacho(v.Tipo),   // gallo o toro (antes solo el gallo: el toro se guardaba como vaca)
                 nacido = v.Nacido,
                 tienePuesto = true,
                 puesto = v.Puesto,
@@ -1795,6 +1795,7 @@ public class Corral : MonoBehaviour
         ActualizarIcono();
         var juego = EstadoJuego.Instance;
         if (juego != null) juego.SumarLana(n);
+        AudioJuego.En(AudioJuego.Recoger, transform.position);
         Avisar(n == 1 ? "¡Recogiste una lana!" : "¡Recogiste " + n + " lanas!");
         Guardado.GuardarAhora();
         return true;
@@ -1810,6 +1811,7 @@ public class Corral : MonoBehaviour
         ActualizarIcono();
         var juego = EstadoJuego.Instance;
         if (juego != null) juego.SumarLeche(n);
+        AudioJuego.En(AudioJuego.Recoger, transform.position);
         Avisar(n == 1 ? "¡Recogiste una leche!" : "¡Recogiste " + n + " leches!");
         Guardado.GuardarAhora();
         return true;
@@ -1828,6 +1830,7 @@ public class Corral : MonoBehaviour
         ActualizarIcono();
         var juego = EstadoJuego.Instance;
         if (juego != null) for (int i = 0; i < n; i++) juego.SumarHuevo();
+        AudioJuego.En(AudioJuego.Recoger, transform.position);
         Avisar(n == 1 ? "¡Recogiste un huevo!" : "¡Recogiste " + n + " huevos!");
         if (MisionController.Instance != null) MisionController.Instance.AlRecogerHuevo();
         return true;

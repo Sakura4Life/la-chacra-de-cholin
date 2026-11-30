@@ -90,6 +90,8 @@ public class Gallina : MonoBehaviour, IAnimalVendible
         modeloGallina.SetActive(false);
         if (huevo != null) huevo.SetActive(false);
         PonerColision(radioColisionPollito);
+
+        if (GetComponent<SonidoAnimal>() == null) gameObject.AddComponent<SonidoAnimal>();   // su voz 3D (pollito y gallina)
     }
 
     void OnEnable()
@@ -245,6 +247,7 @@ public class Gallina : MonoBehaviour, IAnimalVendible
         var juego = EstadoJuego.Instance;
         if (juego != null)
             for (int i = 0; i < n; i++) juego.SumarHuevo();
+        AudioJuego.En(AudioJuego.Recoger, transform.position);
 
         Avisar(n == 1 ? "¡Recogiste un huevo!" : $"¡Recogiste {n} huevos!");
         if (MisionController.Instance != null) MisionController.Instance.AlRecogerHuevo();
@@ -283,6 +286,7 @@ public class Gallina : MonoBehaviour, IAnimalVendible
     {
         estado = Estado.Comiendo;
         inicioComer = RelojReal.Ahora - yaComido;
+        if (yaComido <= 0f) AudioJuego.En(AudioJuego.Comer, transform.position);   // no al restaurar la partida
         bool eraAdulta = adulto;    // la comida con la que crece no cuenta para el engorde
         Poner(AnimacionAve.Anim.Picotear);
 

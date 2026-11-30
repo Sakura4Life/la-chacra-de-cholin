@@ -14,10 +14,10 @@ public class ConfirmarCompraUI : MonoBehaviour
     Button botonComprar;
     Action alConfirmar;
 
-    static readonly Color ColorVelo = new Color(0f, 0f, 0f, 0.6f);
-    static readonly Color ColorPanel = new Color(0.20f, 0.12f, 0.07f, 0.97f);
-    static readonly Color ColorBoton = new Color(0.96f, 0.92f, 0.84f, 1f);
-    static readonly Color ColorTextoBoton = new Color(0.12f, 0.08f, 0.04f, 1f);
+    static readonly Color ColorVelo = EstiloUI.Velo;
+    static readonly Color ColorPanel = EstiloUI.Panel;
+    static readonly Color ColorBoton = EstiloUI.ColorBoton;
+    static readonly Color ColorTextoBoton = EstiloUI.ColorTexto;
 
     public static void Mostrar(string titulo, int precio, int monedas, Action alConfirmar)
     {
@@ -111,6 +111,8 @@ public class ConfirmarCompraUI : MonoBehaviour
         botones.gameObject.AddComponent<LayoutElement>().preferredHeight = 110f;
 
         botonComprar = Boton(botones, "Comprar", "Comprar", Comprar);
+        botonComprar.GetComponent<Image>().color = EstiloUI.Acento;   // la acción principal, en dorado
+        foreach (var t in botonComprar.GetComponentsInChildren<TMP_Text>(true)) t.color = EstiloUI.ColorTextoAcento;
         Boton(botones, "Cancelar", "Cancelar", Cerrar);
 
         raiz.SetActive(false);
@@ -127,6 +129,7 @@ public class ConfirmarCompraUI : MonoBehaviour
     {
         var rt = Hijo(nombre, padre);
         var t = rt.gameObject.AddComponent<TextMeshProUGUI>();
+        EstiloUI.AplicarFuente(t);   // la fuente desde el principio (sin parpadeo)
         t.fontSize = tamano;
         t.alignment = TextAlignmentOptions.Center;
         t.color = color;

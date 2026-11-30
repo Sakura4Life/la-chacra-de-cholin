@@ -126,7 +126,10 @@ public class Interactuable : MonoBehaviour
 
             case Tipo.Granero:
                 bool atendido = MisionController.Instance != null && MisionController.Instance.AlTocarGranero();
-                if (!atendido && tutorial != null) tutorial.Avisar("Es el granero de la chacra.");
+                if (atendido) break;
+                // Fuera de las misiones, el granero es el almacén general.
+                bool abierto = juego != null && juego.TieneLlave && GraneroUI.Abrir();
+                if (!abierto && tutorial != null) tutorial.Avisar("Es el granero de la chacra.");
                 break;
 
             case Tipo.Caja:
@@ -135,6 +138,9 @@ public class Interactuable : MonoBehaviour
 
             case Tipo.Pozo:
                 bool teniaLlave = juego != null && juego.TieneLlave;
+                // El agua solo suena si de verdad se llena algo (con la regadera llena, el pozo calla).
+                bool llena = teniaLlave && juego.Agua >= juego.AguaMax;
+                if (!llena) AudioJuego.En(AudioJuego.Pozo, transform.position);
                 if (tutorial != null) tutorial.AlTocar(this);
                 if (teniaLlave)
                 {

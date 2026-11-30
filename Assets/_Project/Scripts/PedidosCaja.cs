@@ -116,6 +116,9 @@ public class PedidosCaja : MonoBehaviour
 
     public event Action OnCambio;
 
+    // Avisa cuando la caja vuelve con un pedido nuevo tras una entrega.
+    public static event Action<PedidosCaja> OnPedidoNuevo;
+
     public DatosPedido Pedido => pedido;
     public bool Entregado => pedido != null && pedido.entregado;
     public int UltimaRecompensa { get; private set; }
@@ -904,7 +907,9 @@ public class PedidosCaja : MonoBehaviour
 
         if (colision != null) colision.enabled = true;
         animando = false;
-        Avisar("Llegó un pedido nuevo a la caja.");
+        // El HUD muestra el aviso de pedido nuevo con su recompensa (se puede tocar para abrir la caja).
+        if (OnPedidoNuevo != null) OnPedidoNuevo(this);
+        else Avisar("Llegó un pedido nuevo a la caja.");
     }
 
     static float EaseOutBounce(float x)

@@ -132,9 +132,14 @@ public class Parcela : MonoBehaviour
                     estado = Estado.Creciendo;
                     inicioCrecimiento = RelojReal.Ahora;
                     StartCoroutine(Crecer());
+                    AudioJuego.En(AudioJuego.Regar, transform.position);
                     Avisar("¡Regado! Espera a que crezca.");
                 }
-                else Avisar("No tienes agua. Toca el pozo para llenar la regadera.");
+                else
+                {
+                    AudioJuego.Ui(AudioJuego.Error);
+                    Avisar("No tienes agua. Toca el pozo para llenar la regadera.");
+                }
                 break;
 
             case Estado.Creciendo:
@@ -155,6 +160,7 @@ public class Parcela : MonoBehaviour
         if (!juego.GastarSemilla(elegido))
         {
             bool buscando = MisionController.Instance != null && MisionController.Instance.BuscandoSemillas;
+            AudioJuego.Ui(AudioJuego.Error);
             Avisar(buscando
                 ? "Primero toca el granero que brilla: allí están tus semillas."
                 : $"No tienes semillas de {CultivoDatos.Nombre(elegido)}.");
@@ -162,6 +168,7 @@ public class Parcela : MonoBehaviour
         }
 
         cultivo = elegido;
+        AudioJuego.En(AudioJuego.Sembrar, transform.position);
         CrearVisual();
         estado = Estado.Seca;
         Aplicar(0f);
@@ -173,6 +180,7 @@ public class Parcela : MonoBehaviour
     void Cosechar(EstadoJuego juego)
     {
         if (juego != null) juego.SumarCosecha(cultivo, cosechaPorHueco);
+        AudioJuego.En(AudioJuego.Cosechar, transform.position);
         string nombre = cosechaPorHueco == 1 ? CultivoDatos.Nombre(cultivo) : CultivoDatos.Plural(cultivo);
         Avisar($"¡Cosechaste {cosechaPorHueco} {nombre}!");
 

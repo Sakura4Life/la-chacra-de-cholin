@@ -23,6 +23,7 @@ public static class PausaJuego
     {
         bool pausa = motivos.Count > 0;
         Time.timeScale = pausa ? 0f : 1f;
+        AudioListener.pause = pausa;   // calla animales, efectos y ambiente (la música y los botones siguen: AudioJuego)
         if (pausa) RelojReal.Pausar();
         else RelojReal.Reanudar();
 

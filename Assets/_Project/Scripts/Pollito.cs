@@ -147,8 +147,12 @@ public class Pollito : MonoBehaviour
 
         if (Time.time >= proximoPiar)
         {
-            fuente.pitch = Mathf.Lerp(1f, 1.35f, cercania);
-            fuente.PlayOneShot(clipPiar, Mathf.Lerp(0.35f, 1f, cercania));
+            // Pío real (Resources/Audio/Efectos/Pio); si esa carpeta está vacía, el sintético.
+            var pio = CatalogoSonidos.Azar(AudioJuego.Pio);
+            if (pio == null) pio = clipPiar;
+            fuente.pitch = Mathf.Lerp(1f, 1.25f, cercania);
+            float nivel = Ajustes.FactorAnimales;
+            if (nivel > 0f) fuente.PlayOneShot(pio, Mathf.Lerp(0.35f, 1f, cercania) * nivel);
             if (animacion != null) animacion.Pulso();
             proximoPiar = Time.time + Mathf.Lerp(intervaloLejos, intervaloCerca, cercania);
         }

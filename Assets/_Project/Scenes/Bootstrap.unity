@@ -3253,13 +3253,6 @@ MonoBehaviour:
   margenLateral: 40
   margenSuperior: 260
   margenInferior: 330
-  colorVelo: {r: 0, g: 0, b: 0, a: 0.6}
-  colorPanel: {r: 0.2, g: 0.12, b: 0.07, a: 0.97}
-  colorFila: {r: 0.3, g: 0.19, b: 0.11, a: 1}
-  colorBoton: {r: 0.96, g: 0.92, b: 0.84, a: 1}
-  colorTextoBoton: {r: 0.12, g: 0.08, b: 0.04, a: 1}
-  colorTexto: {r: 1, g: 1, b: 1, a: 1}
-  colorCompleta: {r: 0.55, g: 0.9, b: 0.45, a: 1}
 --- !u!1 &794310442
 GameObject:
   m_ObjectHideFlags: 0
@@ -3719,7 +3712,7 @@ MonoBehaviour:
   textoCuerpo: {fileID: 715846006}
   botonAceptar: {fileID: 638006804}
   textoBotonAceptar: {fileID: 219405844}
-  minutosParaDescanso: 3
+  minutosParaDescanso: 40
 --- !u!114 &842519256
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -3734,12 +3727,13 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::HoraVirtual
   textoHora: {fileID: 210110280}
   sol: {fileID: 410087040}
-  minutosPorDia: 1
+  minutosDiaCompleto: 1
   horaInicio: 6
-  horaFin: 18
   colorAmanecer: {r: 1, g: 0.75, b: 0.5, a: 1}
   colorMediodia: {r: 1, g: 0.97, b: 0.9, a: 1}
   colorAtardecer: {r: 1, g: 0.55, b: 0.3, a: 1}
+  colorNoche: {r: 0.55, g: 0.66, b: 1, a: 1}
+  intensidadNoche: 0.55
 --- !u!114 &842519257
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -6380,12 +6374,6 @@ MonoBehaviour:
   margenSuperior: 130
   margenInferior: 260
   margenLateral: 30
-  colorFila: {r: 0.16, g: 0.1, b: 0.06, a: 0.92}
-  colorBoton: {r: 0.96, g: 0.92, b: 0.84, a: 1}
-  colorTextoBoton: {r: 0.12, g: 0.08, b: 0.04, a: 1}
-  colorTexto: {r: 1, g: 1, b: 1, a: 1}
-  colorPestana: {r: 0.35, g: 0.22, b: 0.12, a: 1}
-  colorPestanaElegida: {r: 0.96, g: 0.76, b: 0.2, a: 1}
   filaTomates: {fileID: 554966536}
   filaHuevos: {fileID: 639953823}
   filaSemilla: {fileID: 1627906840}
