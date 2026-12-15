@@ -15,14 +15,14 @@ public class PedidosUI : MonoBehaviour
     [SerializeField] float margenSuperior = 260f;
     [SerializeField] float margenInferior = 330f;
 
-    [Header("Aspecto")]
-    [SerializeField] Color colorVelo = new Color(0f, 0f, 0f, 0.6f);
-    [SerializeField] Color colorPanel = new Color(0.20f, 0.12f, 0.07f, 0.97f);
-    [SerializeField] Color colorFila = new Color(0.30f, 0.19f, 0.11f, 1f);
-    [SerializeField] Color colorBoton = new Color(0.96f, 0.92f, 0.84f, 1f);
-    [SerializeField] Color colorTextoBoton = new Color(0.12f, 0.08f, 0.04f, 1f);
-    [SerializeField] Color colorTexto = Color.white;
-    [SerializeField] Color colorCompleta = new Color(0.55f, 0.90f, 0.45f, 1f);
+    // Aspecto: colores comunes de toda la interfaz (EstiloUI).
+    static Color colorVelo => EstiloUI.Velo;
+    static Color colorPanel => EstiloUI.Panel;
+    static Color colorFila => EstiloUI.Fila;
+    static Color colorBoton => EstiloUI.ColorBoton;
+    static Color colorTextoBoton => EstiloUI.ColorTexto;
+    static Color colorTexto => EstiloUI.ColorTexto;
+    static Color colorCompleta => EstiloUI.Verde;
 
     class FilaUI
     {
@@ -44,6 +44,7 @@ public class PedidosUI : MonoBehaviour
     {
         Construir();
         raiz.SetActive(false);
+        ModalVentana.Marcar(raiz);
     }
 
     // ---------- Abrir y cerrar ----------
@@ -59,6 +60,7 @@ public class PedidosUI : MonoBehaviour
         ReconstruirFilas();
         raiz.transform.SetAsLastSibling();
         raiz.SetActive(true);
+        AudioJuego.Ui(AudioJuego.AbrirPedido);
         Refrescar();
     }
 
@@ -158,7 +160,8 @@ public class PedidosUI : MonoBehaviour
             var fila = new FilaUI();
 
             var rt = Hijo("Linea_" + i, lista);
-            rt.gameObject.AddComponent<Image>().color = colorFila;
+            EstiloUI.Redondear(rt.gameObject.AddComponent<Image>(), 32f);   // la forma desde el principio (sin parpadeo)
+            rt.GetComponent<Image>().color = colorFila;
             rt.gameObject.AddComponent<LayoutElement>().preferredHeight = 120f;
             var h = rt.gameObject.AddComponent<HorizontalLayoutGroup>();
             h.padding = new RectOffset(16, 16, 10, 10);
@@ -197,6 +200,7 @@ public class PedidosUI : MonoBehaviour
     {
         var rt = Hijo(nombre, padre);
         var t = rt.gameObject.AddComponent<TextMeshProUGUI>();
+        EstiloUI.AplicarFuente(t);   // la fuente desde el principio (sin parpadeo)
         t.fontSize = tamano;
         t.alignment = alineacion;
         t.color = color;
@@ -215,8 +219,10 @@ public class PedidosUI : MonoBehaviour
         var rt = Hijo(nombre, padre);
         var imagen = rt.gameObject.AddComponent<Image>();
         imagen.color = colorBoton;
+        EstiloUI.Redondear(imagen, 26f);
         var boton = rt.gameObject.AddComponent<Button>();
         boton.targetGraphic = imagen;
+        EstiloUI.Pulsable(boton);
 
         var medida = rt.gameObject.AddComponent<LayoutElement>();
         if (ancho > 0f) medida.preferredWidth = ancho; else medida.flexibleWidth = 1f;
@@ -265,7 +271,13 @@ public class PedidosUI : MonoBehaviour
     {
         if (caja == null) return;
         if (caja.Entregar(out int monedas))
+        {
+            // Las monedas suben al contador cuando la caja se va, con el efecto de entrega.
+            if (InterfazJuego.Instance != null) InterfazJuego.Instance.RetenerMonedas(monedas);
+            AudioJuego.Ui(AudioJuego.Entregar);
             mensaje.text = $"¡Pedido entregado! +{monedas} monedas";
+        }
+        else AudioJuego.Ui(AudioJuego.Error);
     }
 
     // ---------- Textos ----------

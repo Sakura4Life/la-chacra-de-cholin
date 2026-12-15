@@ -171,6 +171,8 @@ public class AnimalVisual : MonoBehaviour, IAnimalVendible
 
         escActual = ObjetivoEscala();
         AplicarEscala();
+
+        if (GetComponent<SonidoAnimal>() == null) gameObject.AddComponent<SonidoAnimal>();   // su voz 3D
     }
 
     // 'yaComido' > 0 al restaurar una partida. Se mide con la hora real y se congela en pausa.
@@ -181,11 +183,14 @@ public class AnimalVisual : MonoBehaviour, IAnimalVendible
         RestaurarMarcha();
         Comiendo = true;
         inicioComer = RelojReal.Ahora - yaComido;
+        if (yaComido <= 0f) AudioJuego.En(AudioJuego.Comer, transform.position);   // no al restaurar la partida
     }
 
     // Pequeño salto de aparición al comprarlo o nacer.
     public void Aparecer()
     {
+        var voz = GetComponent<SonidoAnimal>();
+        if (voz != null) voz.DecirPronto();
         pop = 0.01f;
         AplicarEscala();
         StartCoroutine(Pop());

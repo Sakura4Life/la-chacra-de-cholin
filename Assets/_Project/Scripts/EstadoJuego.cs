@@ -50,6 +50,7 @@ public class DatosEstado
     public int avisos;              // bits: un 1 en la posición de cada Aviso de Cholin ya mostrado
     public int lana;                // lana recogida de las llamas y sin vender
     public int leche;               // leche recogida de las vacas y sin vender
+    public int[] ordenGranero;      // cómo acomodó el jugador el granero (valores de ItemInv)
 }
 
 public class EstadoJuego : MonoBehaviour
@@ -106,6 +107,10 @@ public class EstadoJuego : MonoBehaviour
     int avisos;
 
     public event Action OnCambio;
+
+    // Orden del granero elegido por el jugador (null = orden por defecto).
+    public int[] OrdenGranero { get; private set; }
+    public void FijarOrdenGranero(int[] orden) { OrdenGranero = orden; OnCambio?.Invoke(); }
 
     void Awake() { Instance = this; }
 
@@ -354,7 +359,8 @@ public class EstadoJuego : MonoBehaviour
             segundosBonus = SegundosRestantesBonus,
             heno = Heno,
             edificios = edificios,
-            avisos = avisos
+            avisos = avisos,
+            ordenGranero = OrdenGranero != null ? (int[])OrdenGranero.Clone() : null
         };
     }
 
@@ -373,6 +379,7 @@ public class EstadoJuego : MonoBehaviour
         Heno = d.heno;
         edificios = d.edificios;
         avisos = d.avisos;
+        OrdenGranero = d.ordenGranero != null && d.ordenGranero.Length > 0 ? (int[])d.ordenGranero.Clone() : null;
         SemillasLegendarias = d.semillas;
         CosechasTotales = d.cosechados;
         CultivosEntregados = d.entregados;

@@ -24,5 +24,8 @@ ScriptedImporter:
     skinUpdateWhenOffscreen: 1
     lightIntensityFactor: 1
     sceneObjectCreation: 2
-  assetDependencies: []
+  assetDependencies:
+  - type: 1
+    originalUri: Assets\_Project\Modelos\Escenario\Texturas\Base_tiny_treats_grass_texture_png.png
+    assetPath: Assets\_Project\Modelos\Escenario\Texturas\Base_tiny_treats_grass_texture_png.png
   reportItems: []

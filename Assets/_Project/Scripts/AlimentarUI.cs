@@ -16,12 +16,12 @@ public class AlimentarUI : MonoBehaviour
         public readonly List<Alimento> alimentos = new List<Alimento>();
     }
 
-    static readonly Color ColorVelo = new Color(0f, 0f, 0f, 0.6f);
-    static readonly Color ColorPanel = new Color(0.20f, 0.12f, 0.07f, 0.97f);
-    static readonly Color ColorFila = new Color(0.30f, 0.19f, 0.11f, 1f);
-    static readonly Color ColorBoton = new Color(0.96f, 0.92f, 0.84f, 1f);
-    static readonly Color ColorTextoBoton = new Color(0.12f, 0.08f, 0.04f, 1f);
-    static readonly Color ColorMensaje = new Color(0.55f, 0.90f, 0.45f, 1f);
+    static readonly Color ColorVelo = EstiloUI.Velo;
+    static readonly Color ColorPanel = EstiloUI.Panel;
+    static readonly Color ColorFila = EstiloUI.Fila;
+    static readonly Color ColorBoton = EstiloUI.ColorBoton;
+    static readonly Color ColorTextoBoton = EstiloUI.ColorTexto;
+    static readonly Color ColorMensaje = EstiloUI.Verde;
 
     GameObject raiz;
     TMP_Text titulo, mensaje;
@@ -66,6 +66,7 @@ public class AlimentarUI : MonoBehaviour
         cantidadFilas = -1;
         raiz.transform.SetAsLastSibling();
         raiz.SetActive(true);
+        AudioJuego.Ui(AudioJuego.AbrirCorral);
         Refrescar();
     }
 
@@ -122,7 +123,9 @@ public class AlimentarUI : MonoBehaviour
         {
             var fila = new Fila();
             var rt = Hijo("Fila", lista);
-            rt.gameObject.AddComponent<Image>().color = ColorFila;
+            var fondoFila = rt.gameObject.AddComponent<Image>();
+            fondoFila.color = ColorFila;
+            EstiloUI.Redondear(fondoFila, 32f);
             var vertical = rt.gameObject.AddComponent<VerticalLayoutGroup>();
             vertical.padding = new RectOffset(16, 16, 10, 10);
             vertical.spacing = 8f;
@@ -159,7 +162,8 @@ public class AlimentarUI : MonoBehaviour
     void Alimentar(int indice, Alimento alimento)
     {
         if (corral == null) return;
-        corral.Alimentar(indice, alimento, out string texto);
+        bool ok = corral.Alimentar(indice, alimento, out string texto);
+        if (!ok) AudioJuego.Ui(AudioJuego.Error);    // si come, el sonido sale del animal (AnimalVisual / Gallina)
         mensaje.text = texto;
         Refrescar();
     }
@@ -221,6 +225,7 @@ public class AlimentarUI : MonoBehaviour
         boton.onClick.AddListener(Cerrar);
 
         raiz.SetActive(false);
+        ModalVentana.Marcar(raiz);
     }
 
     static RectTransform Hijo(string nombre, Transform padre)
@@ -234,6 +239,7 @@ public class AlimentarUI : MonoBehaviour
     {
         var rt = Hijo(nombre, padre);
         var t = rt.gameObject.AddComponent<TextMeshProUGUI>();
+        EstiloUI.AplicarFuente(t);   // la fuente desde el principio (sin parpadeo)
         t.fontSize = tamano;
         t.alignment = alineacion;
         t.color = color;
@@ -250,8 +256,10 @@ public class AlimentarUI : MonoBehaviour
         var rt = Hijo(nombre, padre);
         var imagen = rt.gameObject.AddComponent<Image>();
         imagen.color = ColorBoton;
+        EstiloUI.Redondear(imagen, 26f);
         var boton = rt.gameObject.AddComponent<Button>();
         boton.targetGraphic = imagen;
+        EstiloUI.Pulsable(boton);
         rt.gameObject.AddComponent<LayoutElement>().flexibleWidth = 1f;
 
         etiqueta = Texto(rt, "Texto", 36f, TextAlignmentOptions.Center, ColorTextoBoton);
