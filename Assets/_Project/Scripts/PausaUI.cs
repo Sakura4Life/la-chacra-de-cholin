@@ -1,6 +1,5 @@
 using TMPro;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 
 // Menú de pausa. Se ordena por código (no hay que tocar la escena):
@@ -10,7 +9,7 @@ using UnityEngine.UI;
 //   Efectos | Vibración
 //   Tamaño de mesa
 //   Reiniciar escaneo   (antes estaba en la pantalla principal)
-//   Nueva partida
+//   Cambiar partida  (abre las 3 ranuras; ahí se borra una partida)
 // Los botones de sonido no son Sí/No: cada toque pasa por Alto → Normal → Bajo → No.
 public class PausaUI : MonoBehaviour
 {
@@ -31,9 +30,6 @@ public class PausaUI : MonoBehaviour
     const float AltoFila = 116f;
     const float Lateral = 50f;     // margen izquierdo y derecho
     const float Hueco = 20f;       // separación entre los dos botones de una fila
-
-    bool confirmandoBorrado;
-    float venceConfirmacion;
 
     Button botonGeneral, botonMusica, botonAmbiente, botonEfectos, botonReiniciar;
     TMP_Text textoGeneral, textoMusica, textoAmbiente, textoEfectos;
@@ -81,11 +77,10 @@ public class PausaUI : MonoBehaviour
         var rp = panel.GetComponent<RectTransform>();
         rp.sizeDelta = new Vector2(Mathf.Max(rp.sizeDelta.x, 840f), Arriba + fila * Paso + 30f);
 
-        // Colores: Continuar dorado, Nueva partida en rojo suave, el resto gris.
-        foreach (var b in new[] { botonGeneral, botonMusica, botonAmbiente, botonEfectos, botonVibracion, botonTamanoMesa, botonReiniciar })
+        // Colores: Continuar dorado, el resto gris.
+        foreach (var b in new[] { botonGeneral, botonMusica, botonAmbiente, botonEfectos, botonVibracion, botonTamanoMesa, botonReiniciar, botonNuevaPartida })
             Pintar(b, EstiloUI.ColorBoton, EstiloUI.ColorTexto);
         Pintar(botonContinuar, EstiloUI.Acento, EstiloUI.ColorTextoAcento);
-        Pintar(botonNuevaPartida, new Color(0.55f, 0.24f, 0.21f, 1f), EstiloUI.ColorTexto);
 
         foreach (var t in panel.GetComponentsInChildren<TMP_Text>(true))
         {
@@ -147,17 +142,10 @@ public class PausaUI : MonoBehaviour
             PausaJuego.PendienteReabrir = false;
             Abrir();
         }
-
-        if (panel.activeSelf && confirmandoBorrado && Time.unscaledTime > venceConfirmacion)
-        {
-            confirmandoBorrado = false;
-            Refrescar();
-        }
     }
 
     void Abrir()
     {
-        confirmandoBorrado = false;
         panel.SetActive(true);
         panel.transform.SetAsLastSibling();
         PausaJuego.Pedir(Motivo);
@@ -197,19 +185,11 @@ public class PausaUI : MonoBehaviour
         else if (TutorialController.Instance != null) TutorialController.Instance.Avisar("Primero coloca tu granja.");
     }
 
+    // Abre las partidas encima del menú de pausa: al cerrarlas se vuelve aquí.
     void NuevaPartida()
     {
-        if (!confirmandoBorrado || Time.unscaledTime > venceConfirmacion)
-        {
-            confirmandoBorrado = true;
-            venceConfirmacion = Time.unscaledTime + 3f;
-            Refrescar();
-            return;
-        }
-
-        Guardado.Borrar();
-        PausaJuego.Limpiar();
-        SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
+        Guardado.GuardarAhora();
+        SelectorPartidaUI.Abrir(false);
     }
 
     void Refrescar()
@@ -220,6 +200,6 @@ public class PausaUI : MonoBehaviour
         if (textoAmbiente != null) textoAmbiente.text = "Ambiente: " + Ajustes.Texto(Ajustes.Ambiente);
         if (textoEfectos != null) textoEfectos.text = "Efectos: " + Ajustes.Texto(Ajustes.Efectos);
         if (botonReiniciar != null) botonReiniciar.interactable = controlador != null && controlador.Granja != null;
-        textoNuevaPartida.text = confirmandoBorrado ? "¿Seguro? Toca otra vez" : "Nueva partida";
+        textoNuevaPartida.text = "Cambiar partida (" + Guardado.Ranura + ")";
     }
 }

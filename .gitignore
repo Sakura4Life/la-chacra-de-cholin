@@ -121,3 +121,5 @@ InitTestScene*.unity*
 /Assets/XR/Temp.meta
 /ProjectSettings/Packages/
 
+# Capturas del Profiler exportadas para los informes (se generan en el Editor)
+/[Pp]rofiler[Cc]aptures/

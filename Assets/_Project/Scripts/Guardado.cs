@@ -17,12 +17,45 @@ public class DatosGuardado
     public DatosGallina gallina;      // gallina y huevos (valido = false en partidas anteriores a la 12c)
     public DatosCorral[] corrales;    // animales de los corrales (null en partidas anteriores a la 13a)
     public bool enPausa;              // se guardó con el menú de pausa abierto
+    public long fecha;                // cuándo se guardó (ticks de DateTime local; 0 en partidas anteriores a la 15)
 }
 
+// Hay 3 ranuras de partida. La 1 usa la clave de siempre ("guardado_v1"), así la partida que ya existía
+// sigue ahí sin copiarla; la 2 y la 3 usan "guardado_v1_r2" y "guardado_v1_r3". La ranura elegida se recuerda.
+// Al abrir el juego, el selector de partidas pide elegir una antes de cargar nada; para cambiar de partida
+// se guarda la actual y se recarga la escena con la nueva ranura.
 public class Guardado : MonoBehaviour
 {
-    const string Clave = "guardado_v1";
+    public const int Ranuras = 3;
+    const string ClaveRanura = "partida_activa";
     static bool bloqueado;
+    static bool cargado;         // no se guarda nada hasta haber cargado la ranura elegida
+    static int ranura;           // 0 = aún no se leyó
+
+    // Se elige una vez por sesión (al abrir el juego); al recargar la escena para cambiar de partida ya está elegida.
+    public static bool RanuraElegida { get; private set; }
+
+    public static int Ranura
+    {
+        get
+        {
+            if (ranura == 0) ranura = Mathf.Clamp(PlayerPrefs.GetInt(ClaveRanura, 1), 1, Ranuras);
+            return ranura;
+        }
+    }
+
+    static string ClaveDe(int r) { return r <= 1 ? "guardado_v1" : "guardado_v1_r" + r; }
+    static string Clave => ClaveDe(Ranura);
+
+    public static bool Existe(int r) { return PlayerPrefs.HasKey(ClaveDe(r)); }
+
+    // Datos de una ranura para mostrarlos en el selector (null si está vacía o no se puede leer).
+    public static DatosGuardado Leer(int r)
+    {
+        if (!Existe(r)) return null;
+        try { return JsonUtility.FromJson<DatosGuardado>(PlayerPrefs.GetString(ClaveDe(r))); }
+        catch { return null; }
+    }
 
     [SerializeField] float segundosAutoguardado = 20f;
     [Tooltip("Máximo de horas que avanzan los cultivos y la gallina mientras el juego está cerrado.")]
@@ -40,12 +73,19 @@ public class Guardado : MonoBehaviour
         Corral.Limpiar();
         RelojReal.TopeSegundos = Mathf.Max(0f, maxHorasFuera) * 3600f;
         bloqueado = false;
+        cargado = false;
     }
 
     IEnumerator Start()
     {
         yield return null;   // deja que los demás scripts hagan su Start primero
+        if (!RanuraElegida)
+        {
+            SelectorPartidaUI.Abrir(true);
+            while (!RanuraElegida) yield return null;
+        }
         Cargar();
+        cargado = true;
         listo = true;
         proximo = Time.unscaledTime + segundosAutoguardado;
     }
@@ -62,7 +102,7 @@ public class Guardado : MonoBehaviour
 
     public static void GuardarAhora()
     {
-        if (bloqueado) return;
+        if (bloqueado || !cargado) return;
 
         var juego = EstadoJuego.Instance;
         var tutorial = TutorialController.Instance;
@@ -83,18 +123,47 @@ public class Guardado : MonoBehaviour
             terrenos = Terreno.ExportarTodos(),
             gallina = Gallina.Exportar(),
             corrales = Corral.ExportarTodos(),
-            enPausa = PausaJuego.MenuAbierto || PausaJuego.PendienteReabrir
+            enPausa = PausaJuego.MenuAbierto || PausaJuego.PendienteReabrir,
+            fecha = DateTime.Now.Ticks
         };
 
         PlayerPrefs.SetString(Clave, JsonUtility.ToJson(datos));
         PlayerPrefs.Save();
     }
 
-    public static void Borrar()
+    // Elige la ranura. Al abrir el juego solo deja seguir la carga; con una partida ya cargada, la guarda
+    // y recarga la escena con la nueva ranura (así no se mezcla nada de una partida con otra).
+    public static void Elegir(int r)
     {
-        bloqueado = true;
-        PlayerPrefs.DeleteKey(Clave);
+        r = Mathf.Clamp(r, 1, Ranuras);
+        bool habiaPartida = cargado;
+        if (habiaPartida) GuardarAhora();
+
+        ranura = r;
+        PlayerPrefs.SetInt(ClaveRanura, r);
         PlayerPrefs.Save();
+        RanuraElegida = true;
+
+        if (habiaPartida) Recargar();
+    }
+
+    // Borra una ranura. Si es la que se está jugando, empieza de cero en esa misma ranura (con el tutorial).
+    public static void BorrarRanura(int r)
+    {
+        bool actual = cargado && r == Ranura;
+        if (actual) bloqueado = true;   // que el autoguardado no la vuelva a escribir
+        PlayerPrefs.DeleteKey(ClaveDe(r));
+        PlayerPrefs.Save();
+        if (actual) Recargar();
+    }
+
+    // Borra la partida que se está jugando.
+    public static void Borrar() { BorrarRanura(Ranura); }
+
+    static void Recargar()
+    {
+        PausaJuego.Limpiar();
+        UnityEngine.SceneManagement.SceneManager.LoadScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene().buildIndex);
     }
 
     // Adapta partidas antiguas al formato actual.
@@ -153,6 +222,6 @@ public class Guardado : MonoBehaviour
         Corral.Preparar(datos.corrales);
 
         if (TutorialController.Instance != null)
-            TutorialController.Instance.Avisar("Partida cargada. Escanea el piso para colocar tu granja.", 4f);
+            TutorialController.Instance.Avisar("Partida " + Ranura + " cargada. Escanea el piso para colocar tu granja.", 4f);
     }
 }

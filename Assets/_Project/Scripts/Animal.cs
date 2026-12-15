@@ -5,7 +5,7 @@ using UnityEngine;
 public enum Animal { Gallina, Cuy, Cerdo, Llama, Vaca, Gallo, Toro }
 public enum Alimento { Heno, Maiz, Tomate, Papa, Arroz }
 // Los valores se guardan como bits: los nuevos van siempre al final.
-public enum Edificio { CriaderoCuy, Ampliacion, CorralCerdo, CorralLlama, CorralVaca }
+public enum Edificio { CriaderoCuy, Ampliacion, CorralCerdo, CorralLlama, CorralVaca, Espantapajaros, Silo }
 
 // Datos de cada especie. Los precios y tiempos son de prueba (se afinan en el balance final).
 public static class AnimalDatos
@@ -248,6 +248,8 @@ public static class EdificioDatos
             case Edificio.CorralCerdo: return "Corral de cerdos";
             case Edificio.CorralLlama: return "Corral de llamas";
             case Edificio.CorralVaca: return "Corral de vacas";
+            case Edificio.Espantapajaros: return "Espantapájaros";
+            case Edificio.Silo: return "Silo";
             default: return "Criadero de cuy";
         }
     }
@@ -260,6 +262,8 @@ public static class EdificioDatos
             case Edificio.CorralCerdo: return 60;
             case Edificio.CorralLlama: return 60;
             case Edificio.CorralVaca: return 60;
+            case Edificio.Espantapajaros: return 25;
+            case Edificio.Silo: return 50;
             default: return 40;
         }
     }
@@ -273,6 +277,8 @@ public static class EdificioDatos
             case Edificio.CorralCerdo: return "Cuatro vallas sobre el terreno nuevo. Caben 4 cerdos (comprados y crías).";
             case Edificio.CorralLlama: return "Cuatro vallas sobre el terreno nuevo. Caben 4 llamas (compradas y crías) y dan lana.";
             case Edificio.CorralVaca: return "Cuatro vallas sobre el terreno nuevo. Caben 4 animales entre vacas, toro (1 como máximo) y crías. Las vacas dan leche.";
+            case Edificio.Espantapajaros: return "Adorno para tus cultivos: se coloca junto a las parcelas.";
+            case Edificio.Silo: return "Adorno para tu granja: se coloca al lado del granero, sobre el terreno nuevo.";
             default: return "Se coloca donde estaba el heno.";
         }
     }
@@ -290,6 +296,10 @@ public static class EdificioDatos
                 return "¡Compraste el corral de llamas! Ya puedes comprar llamas en la pestaña Animales. -" + precio + " monedas.";
             case Edificio.CorralVaca:
                 return "¡Compraste el corral de vacas! Ya puedes comprar vacas y un toro en la pestaña Animales. -" + precio + " monedas.";
+            case Edificio.Espantapajaros:
+                return "¡Compraste el espantapájaros! Ya cuida tus parcelas. -" + precio + " monedas.";
+            case Edificio.Silo:
+                return "¡Compraste el silo! Ya está al lado del granero. -" + precio + " monedas.";
             default:
                 return "¡Compraste el " + Nombre(e).ToLower() + "! -" + precio + " monedas.";
         }
@@ -304,5 +314,12 @@ public static class EdificioDatos
     }
 
     // Los corrales grandes se construyen sobre el terreno de la ampliación: hay que comprarla antes.
-    public static bool RequiereAmpliacion(Edificio e) { return e == Edificio.CorralCerdo || e == Edificio.CorralLlama || e == Edificio.CorralVaca; }
+    // El silo también: al lado del granero solo hay sitio sobre el terreno nuevo.
+    public static bool RequiereAmpliacion(Edificio e)
+    {
+        return e == Edificio.CorralCerdo || e == Edificio.CorralLlama || e == Edificio.CorralVaca || e == Edificio.Silo;
+    }
+
+    // Adornos que no ocupan el sitio del heno: se pueden comprar sin haber terminado la misión del pollito.
+    public static bool EsAdorno(Edificio e) { return e == Edificio.Espantapajaros || e == Edificio.Silo; }
 }
